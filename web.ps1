@@ -8,9 +8,25 @@ if ($Task -in @('api', 'rust-check')) {
     $cargo = Join-Path $HOME '.cargo/bin/cargo.exe'
     if (-not (Test-Path -LiteralPath $cargo)) { $cargo = 'cargo' }
     Push-Location -LiteralPath (Join-Path $PSScriptRoot 'apps/server')
+    $originalToken = $env:SPOOL_TMDB_TOKEN
     try {
         if ($Task -eq 'api') {
-            & $cargo run --locked
+            $env:SPOOL_TMDB_TOKEN = $null
+            $artifacts = & $cargo build --bin spool-server --locked --message-format=json-render-diagnostics
+            if ($LASTEXITCODE -ne 0) { throw 'Could not build the Rust API.' }
+            $api = $artifacts | ForEach-Object { ConvertFrom-Json $_ } |
+                Where-Object { $_.executable -and $_.target.name -eq 'spool-server' }
+            $env:SPOOL_TMDB_TOKEN = $originalToken
+            $tokenFile = Join-Path $env:LOCALAPPDATA 'Spool\tmdb.token'
+            if (-not $originalToken -and (Test-Path -LiteralPath $tokenFile)) {
+                try {
+                    $token = Get-Content -LiteralPath $tokenFile -Raw | ConvertTo-SecureString
+                    $env:SPOOL_TMDB_TOKEN = [Net.NetworkCredential]::new('', $token).Password
+                } catch {
+                    Write-Warning 'Cannot read the local TMDB token. Starting without catalog access.'
+                }
+            }
+            & $api.executable
             if ($LASTEXITCODE -ne 0) { throw 'Could not run the Rust API.' }
         } else {
             & $cargo fmt --check
@@ -21,6 +37,7 @@ if ($Task -in @('api', 'rust-check')) {
             if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed.' }
         }
     } finally {
+        $env:SPOOL_TMDB_TOKEN = $originalToken
         Pop-Location
     }
     return
