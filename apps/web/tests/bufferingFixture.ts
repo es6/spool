@@ -75,7 +75,7 @@ const holdRemainingBytes = async (page: Page) => {
 
 export const playUntilBuffering = async (page: Page) => {
   const { rejectRemainingBytes, ...delivery } = await holdRemainingBytes(page)
-  await page.goto('/')
+  await page.goto('/umbra')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const video = page.locator('video')
 

@@ -29,7 +29,7 @@ const expectCue = async (page: Page, time: number, text: string) => {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/umbra')
 })
 
 test('mobile details controls support keyboard navigation and touch', async ({ page }) => {

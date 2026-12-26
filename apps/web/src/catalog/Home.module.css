@@ -1,0 +1,97 @@
+.home {
+  --edge: 4.5vw;
+  --surface: #191717;
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  background: var(--surface);
+  font-family: 'DM Sans Variable', var(--font-body);
+  overflow-wrap: anywhere;
+  padding: 0 var(--edge) 2rem;
+}
+.header,
+.header nav {
+  display: flex;
+  align-items: center;
+}
+.header {
+  gap: 4vw;
+  padding-block: 1.2vw;
+  font-weight: 600;
+  font-size: clamp(1rem, 1.15vw, 1.4rem);
+}
+.header img {
+  display: block;
+  width: clamp(120px, 12vw, 240px);
+}
+.header a {
+  margin-left: auto;
+  color: inherit;
+  text-decoration: none;
+}
+.header a:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.header button {
+  border-radius: 3rem;
+  padding-inline: 1em;
+}
+.header [aria-pressed='true'] {
+  background: #fff6ea30;
+}
+.home h1,
+.home h2 {
+  font-size: clamp(1.3rem, 1.75vw, 2.3rem);
+  margin: 0 0 0.65em;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: max(12px, 1vw);
+}
+.shelf button {
+  aspect-ratio: 2/3;
+  background: #302b2b;
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+.shelf img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shelf button:hover:not(:focus-visible) {
+  outline: 1px solid #fff9;
+}
+.home dialog {
+  width: min(32rem, 90vw);
+  border: 1px solid #fff2;
+  border-radius: 1rem;
+  padding: 2rem;
+  background: var(--surface);
+  color: inherit;
+}
+.home dialog::backdrop {
+  background: #000b;
+}
+@media (max-width: 700px) {
+  .header {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 1rem;
+    font-size: 0.9rem;
+  }
+  .header img {
+    width: 96px;
+  }
+  .header nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

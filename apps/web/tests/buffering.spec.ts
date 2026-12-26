@@ -119,7 +119,7 @@ test('one wait updates both durations and preserves startup time', async ({ page
 })
 
 test('a seek during playback does not count as buffering', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/umbra')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const dialog = await openDetails(page)
   const noWaits = dialog.getByText('0 waits', { exact: true })

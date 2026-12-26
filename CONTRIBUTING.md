@@ -106,7 +106,7 @@ Each test should answer **what failure would a viewer or operator notice if this
 
 ### Learning and evidence
 
-For each meaningful change, explain the user problem, one design choice and the alternative that lost. Introduce new terms in plain language. Point the reviewer to the smallest decision-making function, then its test and the failure it prevents. Include a prediction to try before reading the result. Finish with one short interview takeaway and any remaining uncertainty. Keep the lesson in the review unless it changes a durable project decision.
+For each meaningful change, explain the user problem and one design tradeoff in plain language. Point the reviewer to the smallest decision-making function, then its test and the failure it prevents. Include remaining uncertainty. Save architectural exercises for live discussion and keep PRs focused on the change.
 
 Use [Lauren Tan's talk](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine) as an example of using code and evidence to guide review. Fix recurring mistakes at the cheapest effective level. Prefer an unrepresentable state in a type, a focused test or a narrow lint rule over repeating instructions. Review the first implementation carefully because later code tends to copy it. For a playback change, show the actual screen and a failure path as well as tests.
 
