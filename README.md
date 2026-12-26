@@ -1,6 +1,6 @@
 # Spool
 
-Open [Home](http://127.0.0.1:5173/) to browse six featured titles with [TMDB configured](#featured-catalog). Movies and Series filter that selection. Open a poster for a synopsis.
+Open [Home](http://127.0.0.1:5173/) to browse six featured titles with [TMDB configured](#featured-catalog). Movies and Series filter that selection. Open a poster or **More info** for a synopsis. Featured titles rotate every eight seconds unless paused or reduced motion is enabled.
 
 **Play sample** opens [Umbra](http://127.0.0.1:5173/umbra), a silent 24-second eclipse animation that works without TMDB. Select **Totality**. Open **Playback details** to see which source Chrome selected and how long it took to reach the first playing frame. Go back, reload and resume.
 
