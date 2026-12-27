@@ -1,4 +1,5 @@
 mod ratings;
+mod search;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -35,6 +36,7 @@ pub(super) fn routes() -> Router {
 fn router(catalog: Option<Catalog>) -> Router {
     Router::new()
         .route("/api/catalog/featured", get(featured))
+        .route("/api/catalog/search", search::route())
         .with_state(catalog)
 }
 
@@ -42,6 +44,7 @@ fn router(catalog: Option<Catalog>) -> Router {
 struct Catalog {
     base_url: String,
     client: Client,
+    searches: Arc<tokio::sync::Semaphore>,
     cache: Arc<Mutex<Option<CachedSelection>>>,
 }
 
@@ -71,6 +74,7 @@ impl Catalog {
         Some(Self {
             base_url: base_url.into(),
             client,
+            searches: Arc::new(tokio::sync::Semaphore::new(4)),
             cache: Arc::default(),
         })
     }
@@ -127,7 +131,6 @@ impl Catalog {
 
     async fn lookup(&self, kind: Kind, id: u32) -> Result<Title, CatalogError> {
         use CatalogError::Unavailable;
-        const MAX_BYTES: usize = 2 * 1024 * 1024;
         let resource = match kind {
             Kind::Movie => "movie",
             Kind::Series => "tv",
@@ -136,6 +139,13 @@ impl Catalog {
             "{}/{resource}/{id}?language=en-US&append_to_response=images&include_image_language=en,null",
             self.base_url
         );
+        let bytes = self.fetch(url).await?;
+        normalize(kind, id, &bytes).ok_or(Unavailable)
+    }
+
+    async fn fetch(&self, url: impl reqwest::IntoUrl) -> Result<Vec<u8>, CatalogError> {
+        use CatalogError::Unavailable;
+        const MAX_BYTES: usize = 2 * 1024 * 1024;
         let mut response = self.client.get(url).send().await.map_err(|_| Unavailable)?;
         match response.status() {
             StatusCode::OK => {}
@@ -149,7 +159,7 @@ impl Catalog {
             }
             bytes.extend_from_slice(&chunk);
         }
-        normalize(kind, id, &bytes).ok_or(Unavailable)
+        Ok(bytes)
     }
 }
 
@@ -159,7 +169,7 @@ struct Featured {
     partial: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum CatalogError {
     Unconfigured,
     Rejected,

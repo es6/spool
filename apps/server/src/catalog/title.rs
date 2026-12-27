@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Copy, Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Copy, Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum Kind {
     Movie,
@@ -37,7 +37,7 @@ struct TmdbDetails {
     images: Value,
 }
 
-fn image_path(path: &str) -> Option<&str> {
+pub(super) fn image_path(path: &str) -> Option<&str> {
     let (name, extension) = path.strip_prefix('/')?.split_once('.')?;
     (!name.is_empty()
         && name.bytes().all(|b| b.is_ascii_alphanumeric())

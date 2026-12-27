@@ -37,9 +37,15 @@ Read-Host 'TMDB read token' -AsSecureString | ConvertFrom-SecureString |
     Set-Content -LiteralPath (Join-Path $folder 'tmdb.token') -Encoding Ascii -NoNewline
 ```
 
-Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback, search and viewing history are planned.
+Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback and viewing history are planned.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Title search
+
+Send `{"query":"Dune"}` as JSON to `POST /api/catalog/search`. The server forwards the phrase to [TMDB multi search](https://developer.themoviedb.org/reference/search-multi). The request body keeps search terms out of Spool URLs. Spool does not save searches. The API accepts 1–100 characters after trimming, rejects control characters and allows four simultaneous searches.
+
+The response contains up to 20 movies and series from the first page, in TMDB order. People and titles flagged as adult are excluded. Each result has a kind, TMDB ID and title. Year, synopsis and poster can be missing. An empty `titles` array means no matches on that page. HTTP 503 indicates an unavailable search.
 
 ### Optional ratings
 
