@@ -11,28 +11,36 @@ use reqwest::{Client, redirect::Policy};
 use serde::Serialize;
 use tokio::{sync::Mutex, time::Instant};
 
-use title::{Kind, Title, normalize};
+use title::{Title, TitleType, normalize};
 
-const FEATURED: [(Kind, u32); 6] = [
-    (Kind::Movie, 693134),
-    (Kind::Movie, 157336),
-    (Kind::Movie, 1184918),
-    (Kind::Series, 95396),
-    (Kind::Series, 126308),
-    (Kind::Series, 94605),
+const COMPLETE_TTL: Duration = Duration::from_secs(15 * 60);
+const RETRY_TTL: Duration = Duration::from_secs(30);
+const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+
+const FEATURED_TITLES: [(TitleType, u32); 6] = [
+    (TitleType::Movie, 693134),
+    (TitleType::Movie, 157336),
+    (TitleType::Movie, 1184918),
+    (TitleType::Series, 95396),
+    (TitleType::Series, 126308),
+    (TitleType::Series, 94605),
 ];
 
+type CatalogState = Result<Catalog, CatalogError>;
+
 pub(super) fn routes() -> Router {
-    let catalog = env::var("SPOOL_TMDB_TOKEN")
-        .ok()
-        .and_then(|token| Catalog::new("https://api.themoviedb.org/3", &token));
+    let catalog = match env::var("SPOOL_TMDB_TOKEN") {
+        Ok(token) => Catalog::new("https://api.themoviedb.org/3", &token),
+        Err(env::VarError::NotPresent) => Err(CatalogError::Unconfigured),
+        Err(env::VarError::NotUnicode(_)) => Err(CatalogError::InvalidToken),
+    };
     router(catalog).merge(ratings::router(
         "https://api.mdblist.com",
         env::var("SPOOL_MDBLIST_KEY").ok().as_deref(),
     ))
 }
 
-fn router(catalog: Option<Catalog>) -> Router {
+fn router(catalog: CatalogState) -> Router {
     Router::new()
         .route("/api/catalog/featured", get(featured))
         .with_state(catalog)
@@ -51,14 +59,15 @@ struct CachedSelection {
 }
 
 impl Catalog {
-    fn new(base_url: &str, token: &str) -> Option<Self> {
+    fn new(base_url: &str, token: &str) -> CatalogState {
         use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 
         let token = token.trim();
         if token.is_empty() {
-            return None;
+            return Err(CatalogError::Unconfigured);
         }
-        let mut auth = HeaderValue::from_str(&format!("Bearer {token}")).ok()?;
+        let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))
+            .map_err(|_| CatalogError::InvalidToken)?;
         auth.set_sensitive(true);
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, auth);
@@ -67,8 +76,8 @@ impl Catalog {
             .redirect(Policy::none())
             .timeout(Duration::from_secs(5))
             .build()
-            .ok()?;
-        Some(Self {
+            .map_err(|_| CatalogError::ClientInitialization)?;
+        Ok(Self {
             base_url: base_url.into(),
             client,
             cache: Arc::default(),
@@ -87,8 +96,8 @@ impl Catalog {
         tokio::spawn(async move {
             let result = self.refresh().await;
             let ttl = match &result {
-                Ok(featured) if !featured.partial => Duration::from_secs(900),
-                _ => Duration::from_secs(30),
+                Ok(featured) if !featured.partial => COMPLETE_TTL,
+                _ => RETRY_TTL,
             };
             *cache = Some(CachedSelection {
                 expires: Instant::now() + ttl,
@@ -101,7 +110,7 @@ impl Catalog {
     }
 
     async fn refresh(&self) -> Result<Featured, CatalogError> {
-        let requests = FEATURED.map(|(kind, id)| self.lookup(kind, id));
+        let requests = FEATURED_TITLES.map(|(kind, id)| self.lookup(kind, id));
         let mut titles = Vec::new();
         let mut rejected = 0;
         let mut unavailable = 0;
@@ -112,7 +121,7 @@ impl Catalog {
                 Err(_) => unavailable += 1,
             }
         }
-        let partial = titles.len() < FEATURED.len();
+        let partial = titles.len() < FEATURED_TITLES.len();
         if partial {
             tracing::warn!(rejected, unavailable, "incomplete catalog refresh");
         }
@@ -125,12 +134,11 @@ impl Catalog {
         }
     }
 
-    async fn lookup(&self, kind: Kind, id: u32) -> Result<Title, CatalogError> {
+    async fn lookup(&self, kind: TitleType, id: u32) -> Result<Title, CatalogError> {
         use CatalogError::Unavailable;
-        const MAX_BYTES: usize = 2 * 1024 * 1024;
         let resource = match kind {
-            Kind::Movie => "movie",
-            Kind::Series => "tv",
+            TitleType::Movie => "movie",
+            TitleType::Series => "tv",
         };
         let url = format!(
             "{}/{resource}/{id}?language=en-US&append_to_response=images&include_image_language=en,null",
@@ -144,7 +152,7 @@ impl Catalog {
         }
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| Unavailable)? {
-            if bytes.len() + chunk.len() > MAX_BYTES {
+            if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
                 return Err(Unavailable);
             }
             bytes.extend_from_slice(&chunk);
@@ -162,6 +170,8 @@ struct Featured {
 #[derive(Clone, Copy)]
 enum CatalogError {
     Unconfigured,
+    InvalidToken,
+    ClientInitialization,
     Rejected,
     Unavailable,
 }
@@ -170,6 +180,11 @@ impl IntoResponse for CatalogError {
     fn into_response(self) -> axum::response::Response {
         let (code, message) = match self {
             Self::Unconfigured => ("catalog_unconfigured", "Set the TMDB read token."),
+            Self::InvalidToken => ("catalog_token_invalid", "Check the TMDB read token format."),
+            Self::ClientInitialization => (
+                "catalog_client_initialization_failed",
+                "Check the server HTTP client configuration.",
+            ),
             Self::Rejected => ("catalog_token_rejected", "Check the TMDB read token."),
             Self::Unavailable => ("catalog_unavailable", "Try again shortly."),
         };
@@ -178,9 +193,8 @@ impl IntoResponse for CatalogError {
     }
 }
 
-async fn featured(State(catalog): State<Option<Catalog>>) -> Result<Json<Featured>, CatalogError> {
-    let catalog = catalog.ok_or(CatalogError::Unconfigured)?;
-    tokio::time::timeout(Duration::from_secs(6), catalog.selection())
+async fn featured(State(catalog): State<CatalogState>) -> Result<Json<Featured>, CatalogError> {
+    tokio::time::timeout(Duration::from_secs(6), catalog?.selection())
         .await
         .map_err(|_| CatalogError::Unavailable)?
         .map(Json)
