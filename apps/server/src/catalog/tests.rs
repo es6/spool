@@ -13,7 +13,7 @@ async fn with_provider(provider: Router) -> Router {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, provider).await.unwrap() });
-    router(Some(Catalog::new(&url, "private-test-token").unwrap()))
+    router(Catalog::new(&url, "private-test-token"))
 }
 
 async fn request(app: Router) -> (StatusCode, Value) {
@@ -109,7 +109,46 @@ async fn a_bad_token_and_an_outage_need_different_remedies() {
 
 #[tokio::test]
 async fn missing_token_explains_how_to_enable_the_catalog() {
-    let (status, body) = request(router(None)).await;
+    let (status, body) = request(router(Catalog::new("http://localhost", " "))).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "catalog_unconfigured");
+}
+
+#[tokio::test]
+async fn invalid_headers_and_client_setup_failures_report_distinct_errors() {
+    let invalid = Catalog::new("http://localhost", "private-test-token\ninvalid");
+    let (status, body) = request(router(invalid)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "catalog_token_invalid");
+    assert!(!body.to_string().contains("private-test-token"));
+
+    let (status, body) = request(router(Err(CatalogError::ClientInitialization))).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "catalog_client_initialization_failed");
+}
+
+#[tokio::test]
+async fn accepts_the_response_limit_and_rejects_one_extra_byte() {
+    let provider = Router::new()
+        .route(
+            "/tv/95396",
+            get(|| async {
+                let mut bytes = br#"{"id":95396,"name":"Sample"}"#.to_vec();
+                bytes.resize(MAX_RESPONSE_BYTES, b' ');
+                bytes
+            }),
+        )
+        .route(
+            "/movie/693134",
+            get(|| async {
+                let mut bytes = br#"{"id":693134,"title":"Oversized"}"#.to_vec();
+                bytes.resize(MAX_RESPONSE_BYTES + 1, b' ');
+                bytes
+            }),
+        );
+    let (status, body) = request(with_provider(provider).await).await;
+    assert_eq!(status, StatusCode::OK);
+    let titles = body["titles"].as_array().unwrap();
+    assert_eq!(titles.len(), 1);
+    assert_eq!(titles[0]["tmdbId"], 95396);
 }
