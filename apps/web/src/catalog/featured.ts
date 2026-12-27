@@ -29,6 +29,10 @@ const failureMessage = (body: unknown) => {
   switch (error.data?.code) {
     case 'catalog_unconfigured':
       return 'Set the TMDB read token and restart the API to browse titles.'
+    case 'catalog_token_invalid':
+      return 'Check the TMDB read token format and restart the API.'
+    case 'catalog_client_initialization_failed':
+      return 'Spool couldn’t start its HTTP client. Check the server configuration.'
     case 'catalog_token_rejected':
       return 'TMDB rejected the read token. Update it and restart the API.'
     default:
