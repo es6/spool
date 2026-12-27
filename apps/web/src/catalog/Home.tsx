@@ -209,19 +209,24 @@ export const Home = () => {
     (title) => title.kind === details?.kind && title.tmdbId === details.tmdbId,
   )
   useEffect(() => {
-    if (!searching || details) {
+    if (!searching) {
       return
     }
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing) {
-        event.preventDefault()
-        setSearching(false)
-        searchButton.current?.focus()
+      if (event.key !== 'Escape' || event.isComposing) {
+        return
       }
+      // The browser clears open before it delivers the dialog's close event.
+      if (main.current?.querySelector('dialog[open]')) {
+        return
+      }
+      event.preventDefault()
+      setSearching(false)
+      searchButton.current?.focus()
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [searching, details])
+  }, [searching])
 
   return (
     <main className={styles.home} ref={main} tabIndex={-1}>
