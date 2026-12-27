@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+const MAX_BACKDROP_WIDTH: u32 = 3840;
+
 #[derive(Copy, Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) enum Kind {
+pub(super) enum TitleType {
     Movie,
     Series,
 }
@@ -11,7 +13,7 @@ pub(super) enum Kind {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Title {
-    kind: Kind,
+    kind: TitleType,
     tmdb_id: u32,
     title: String,
     overview: Option<String>,
@@ -46,28 +48,33 @@ fn image_path(path: &str) -> Option<&str> {
 }
 
 fn backdrop(image: &Value) -> Option<(u32, &str)> {
-    let width = u32::try_from(image["width"].as_u64()?).ok()?;
-    if !image.get("iso_639_1")?.is_null()
-        || !(1..=3840).contains(&width)
-        || !width.is_multiple_of(16)
-        || image["height"] != width / 16 * 9
-    {
+    if !image.get("iso_639_1")?.is_null() {
         return None;
     }
-    Some((width, image_path(image["file_path"].as_str()?)?))
+    let raw_width = image["width"].as_u64()?;
+    let width = u32::try_from(raw_width).ok()?;
+    if !(1..=MAX_BACKDROP_WIDTH).contains(&width) {
+        return None;
+    }
+    if !width.is_multiple_of(16) || image["height"] != width / 16 * 9 {
+        return None;
+    }
+    let raw_path = image["file_path"].as_str()?;
+    let path = image_path(raw_path)?;
+    Some((width, path))
 }
 
-pub(super) fn normalize(kind: Kind, id: u32, bytes: &[u8]) -> Option<Title> {
+pub(super) fn normalize(kind: TitleType, id: u32, bytes: &[u8]) -> Option<Title> {
     let data: TmdbDetails = serde_json::from_slice(bytes).ok()?;
     let title = match kind {
-        Kind::Movie => data.title,
-        Kind::Series => data.name,
+        TitleType::Movie => data.title,
+        TitleType::Series => data.name,
     }?;
     if data.id != id || title.trim().is_empty() {
         return None;
     }
 
-    let best = data.images["backdrops"].as_array().and_then(|items| {
+    let best_backdrop = data.images["backdrops"].as_array().and_then(|items| {
         // max_by_key keeps the last tie, so visit the provider's first choice last.
         items
             .iter()
@@ -91,7 +98,7 @@ pub(super) fn normalize(kind: Kind, id: u32, bytes: &[u8]) -> Option<Title> {
             .as_deref()
             .and_then(image_path)
             .map(str::to_owned),
-        backdrop: best.map(|(width, path)| Backdrop {
+        backdrop: best_backdrop.map(|(width, path)| Backdrop {
             width,
             path: path.to_owned(),
         }),
@@ -104,36 +111,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn series_needs_only_its_own_name_and_matching_id() {
-        let bytes = br#"{"id":7,"name":" Show "}"#;
-        let series = normalize(Kind::Series, 7, bytes).unwrap();
+    fn series_without_artwork_keeps_its_trimmed_name() {
+        let series = normalize(TitleType::Series, 7, br#"{"id":7,"name":" Show "}"#).unwrap();
         assert_eq!(series.title, "Show");
         assert!(series.backdrop.is_none() && series.logo_path.is_none());
-        assert!(normalize(Kind::Movie, 7, bytes).is_none());
-        assert!(normalize(Kind::Series, 8, bytes).is_none());
-        assert!(normalize(Kind::Series, 7, br#"{"id":7,"title":"Film"}"#).is_none());
-        assert!(normalize(Kind::Movie, 7, br#"{"id":7,"title":"  "}"#).is_none());
     }
 
     #[test]
-    fn selects_first_widest_eligible_backdrop_and_english_logo() {
-        let bytes = br#"{"id":1,"title":"Film","overview":"Plot","poster_path":"/A1.jpg",
-            "images":{"backdrops":[
-                {"iso_639_1":null,"width":1280,"height":720,"file_path":"/small.jpg"},
-                {"iso_639_1":"en","width":3840,"height":2160,"file_path":"/text.jpg"},
-                {"iso_639_1":null,"width":3840,"height":1600,"file_path":"/wide.jpg"},
-                {"iso_639_1":null,"width":3840,"height":2160,"file_path":"//bad.jpg"},
-                {"iso_639_1":null,"width":3840,"height":2160,"file_path":"/first.jpg"},
-                {"iso_639_1":null,"width":3840,"height":2160,"file_path":"/second.jpg"},
-                {"iso_639_1":null,"width":7680,"height":4320,"file_path":"/large.jpg"}
-            ],"logos":[
-                {"iso_639_1":"fr","file_path":"/fr.png"},
-                {"iso_639_1":"en","file_path":"/en.png"}
-            ]}}"#;
-        let film = normalize(Kind::Movie, 1, bytes).unwrap();
+    fn rejects_the_wrong_id_or_title_field() {
+        let bytes = br#"{"id":7,"name":"Show"}"#;
+        assert!(normalize(TitleType::Movie, 7, bytes).is_none());
+        assert!(normalize(TitleType::Series, 8, bytes).is_none());
+        assert!(normalize(TitleType::Series, 7, br#"{"id":7,"title":"Film"}"#).is_none());
+    }
+
+    #[test]
+    fn rejects_blank_titles() {
+        assert!(normalize(TitleType::Movie, 7, br#"{"id":7,"title":"  "}"#).is_none());
+    }
+
+    #[test]
+    fn skips_invalid_backdrops_without_losing_the_title() {
+        let bytes = br#"{"id":1,"title":"Film","images":{"backdrops":[
+            {"iso_639_1":null,"width":"3840","height":2160,"file_path":"/bad.jpg"},
+            {"iso_639_1":"en","width":3840,"height":2160,"file_path":"/text.jpg"},
+            {"iso_639_1":null,"width":3840,"height":1600,"file_path":"/wide.jpg"},
+            {"iso_639_1":null,"width":3840,"height":2160,"file_path":"//bad.jpg"},
+            {"iso_639_1":null,"width":7680,"height":4320,"file_path":"/large.jpg"}
+        ]}}"#;
+        let film = normalize(TitleType::Movie, 1, bytes).unwrap();
+        assert!(film.backdrop.is_none());
+    }
+
+    #[test]
+    fn selects_the_first_of_the_widest_backdrops() {
+        let bytes = br#"{"id":1,"title":"Film","images":{"backdrops":[
+            {"iso_639_1":null,"width":1280,"height":720,"file_path":"/small.jpg"},
+            {"iso_639_1":null,"width":3840,"height":2160,"file_path":"/first.jpg"},
+            {"iso_639_1":null,"width":3840,"height":2160,"file_path":"/second.jpg"}
+        ]}}"#;
+        let film = normalize(TitleType::Movie, 1, bytes).unwrap();
         let backdrop = film.backdrop.unwrap();
         assert_eq!(backdrop.path, "/first.jpg");
         assert_eq!(backdrop.width, 3840);
+    }
+
+    #[test]
+    fn keeps_the_poster_and_overview_and_selects_the_first_valid_english_logo() {
+        let bytes = br#"{"id":1,"title":"Film","overview":"Plot","poster_path":"/A1.jpg",
+            "images":{"logos":[
+                {"iso_639_1":"fr","file_path":"/fr.png"},
+                {"iso_639_1":"en","file_path":"//bad.png"},
+                {"iso_639_1":"en","file_path":"/en.png"},
+                {"iso_639_1":"en","file_path":"/later.png"}
+            ]}}"#;
+        let film = normalize(TitleType::Movie, 1, bytes).unwrap();
         assert_eq!(film.logo_path.as_deref(), Some("/en.png"));
         assert_eq!(film.poster_path.as_deref(), Some("/A1.jpg"));
         assert_eq!(film.overview.as_deref(), Some("Plot"));

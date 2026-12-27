@@ -41,6 +41,14 @@ test('a shared numeric ID keeps movie and series distinct on mobile', async ({ p
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
 })
 
+test('client setup failures direct the viewer to server configuration', async ({ page }) => {
+  await page.route(catalog, (route) =>
+    route.fulfill({ status: 503, json: { code: 'catalog_client_initialization_failed' } }),
+  )
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Check the server configuration')
+})
+
 test('keyboard retry restores focus and starts rotation', async ({ page }) => {
   await page.clock.install()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
