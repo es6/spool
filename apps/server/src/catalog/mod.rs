@@ -1,3 +1,4 @@
+mod ratings;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -25,7 +26,10 @@ pub(super) fn routes() -> Router {
     let catalog = env::var("SPOOL_TMDB_TOKEN")
         .ok()
         .and_then(|token| Catalog::new("https://api.themoviedb.org/3", &token));
-    router(catalog)
+    router(catalog).merge(ratings::router(
+        "https://api.mdblist.com",
+        env::var("SPOOL_MDBLIST_KEY").ok().as_deref(),
+    ))
 }
 
 fn router(catalog: Option<Catalog>) -> Router {

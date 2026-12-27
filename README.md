@@ -37,9 +37,24 @@ Read-Host 'TMDB read token' -AsSecureString | ConvertFrom-SecureString |
     Set-Content -LiteralPath (Join-Path $folder 'tmdb.token') -Encoding Ascii -NoNewline
 ```
 
-Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback, ratings, search and viewing history are planned.
+Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback, search and viewing history are planned.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Optional ratings
+
+`GET /api/catalog/{kind}/{tmdbId}/ratings` looks up a single featured movie or series independently of Home. The API reports Letterboxd out of 5, IMDb out of 10 and the Rotten Tomatoes critics percentage. Each available source includes `value` and `votes`. A missing or inconsistent score, or one without a positive vote count, is `null`. The server shares results for six hours and caches failures for 15 minutes.
+
+Set `SPOOL_MDBLIST_KEY` in the API process environment or save an [MDBList API key](https://mdblist.com/preferences/#api) for the Windows launcher. Keep the key on the server. MDBList authenticates with a query parameter, so avoid logging outbound URLs.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'Spool'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+Read-Host 'MDBList API key' -AsSecureString | ConvertFrom-SecureString |
+    Set-Content -LiteralPath (Join-Path $folder 'mdblist.key') -Encoding Ascii -NoNewline
+```
+
+Restart the API and [check a movie](http://127.0.0.1:3817/api/catalog/movie/693134/ratings). An unlisted title returns HTTP 404. Missing configuration and provider failures return HTTP 503. The catalog and player work without MDBList.
 
 ## Review the Rust API
 
