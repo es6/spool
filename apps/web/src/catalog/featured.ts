@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
 const path = z.string().regex(/^\/[a-zA-Z0-9]+\.(jpg|png)$/)
-const title = z.object({
+export const catalogTitle = z.object({
   kind: z.enum(['movie', 'series']),
   tmdbId: z.int().positive(),
   title: z.string().trim().min(1),
@@ -12,6 +12,10 @@ const title = z.object({
     .nullable()
     .transform((text) => text || null),
   posterPath: path.nullable(),
+})
+export type CatalogTitle = z.infer<typeof catalogTitle>
+
+const title = catalogTitle.extend({
   logoPath: path.nullable(),
   backdrop: z.object({ path, width: z.int().positive().max(3840) }).nullable(),
 })

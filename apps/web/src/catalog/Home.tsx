@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Info, Pause, Play } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Info, Pause, Play, Search } from 'lucide-react'
 import { Button, IconButton } from '../ui/Button'
-import { artwork, useFeatured, type Title } from './featured'
+import { artwork, useFeatured, type CatalogTitle, type Title } from './featured'
 import { Ratings } from './Ratings'
+import { CatalogSearch } from './Search'
 import { showcase } from './showcase'
 import styles from './Home.module.css'
 
@@ -185,7 +186,9 @@ const Hero = (props: HeroProps) => {
 export const Home = () => {
   const { state, retry } = useFeatured()
   const [filter, setFilter] = useState<Filter>('Home')
-  const [details, setDetails] = useState<Title | null>(null)
+  const [searching, setSearching] = useState(false)
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const [details, setDetails] = useState<CatalogTitle | null>(null)
   const [paused, setPaused] = useState(reducedMotion.matches)
   useEffect(() => {
     const update = () => {
@@ -199,10 +202,27 @@ export const Home = () => {
 
   const main = useRef<HTMLElement>(null)
   const kind = filters[filter]
-  const titles =
-    state.status === 'ready'
-      ? state.data.titles.filter((title) => !kind || title.kind === kind)
-      : []
+  const browse = searching ? null : state
+  const featured = state.status === 'ready' ? state.data.titles : []
+  const titles = featured.filter((title) => !kind || title.kind === kind)
+  const ratedTitle = featured.find(
+    (title) => title.kind === details?.kind && title.tmdbId === details.tmdbId,
+  )
+  useEffect(() => {
+    if (!searching || details) {
+      return
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault()
+        setSearching(false)
+        searchButton.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [searching, details])
+
   return (
     <main className={styles.home} ref={main} tabIndex={-1}>
       <header className={styles.header}>
@@ -212,17 +232,34 @@ export const Home = () => {
         </picture>
         <nav aria-label="Catalog">
           {(Object.keys(filters) as Filter[]).map((name) => (
-            <Button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
+            <Button
+              key={name}
+              aria-pressed={!searching && filter === name}
+              onClick={() => {
+                setSearching(false)
+                setFilter(name)
+              }}
+            >
               {name}
             </Button>
           ))}
         </nav>
-        <a href="/umbra">Play sample</a>
+        <div className={styles.actions}>
+          <Button
+            ref={searchButton}
+            aria-label={searching ? 'Cancel search' : 'Search'}
+            onClick={() => setSearching(!searching)}
+          >
+            {searching ? 'Cancel' : <Search size={21} aria-hidden />}
+          </Button>
+          <a href="/umbra">Play sample</a>
+        </div>
       </header>
-      {state.status === 'loading' && <p role="status">Loading featured titles…</p>}
-      {state.status === 'error' && (
+      {searching && <CatalogSearch featured={featured} onDetails={setDetails} />}
+      {browse?.status === 'loading' && <p role="status">Loading featured titles…</p>}
+      {browse?.status === 'error' && (
         <div role="alert">
-          <p>{state.message}</p>
+          <p>{browse.message}</p>
           <Button
             variant="secondary"
             onClick={() => {
@@ -234,14 +271,14 @@ export const Home = () => {
           </Button>
         </div>
       )}
-      {state.status === 'ready' && !titles.length && (
+      {browse?.status === 'ready' && !titles.length && (
         <p role="status">No featured titles available.</p>
       )}
       {titles.length > 0 && (
-        <>
+        <div hidden={searching}>
           <Hero
             key={filter}
-            paused={paused}
+            paused={paused || searching}
             onPause={setPaused}
             titles={titles}
             detailsOpen={!!details}
@@ -255,9 +292,9 @@ export const Home = () => {
               </Button>
             ))}
           </div>
-        </>
+        </div>
       )}
-      {state.status === 'ready' && state.data.partial && (
+      {browse?.status === 'ready' && browse.data.partial && (
         <p role="status">Some titles are unavailable.</p>
       )}
       {details && (
@@ -265,7 +302,7 @@ export const Home = () => {
           <div>
             <h2 id="details-title">{details.title}</h2>
             <p>{details.overview ?? 'No synopsis available.'}</p>
-            <Ratings key={details.kind + details.tmdbId} title={details} />
+            {ratedTitle && <Ratings key={details.kind + details.tmdbId} title={ratedTitle} />}
           </div>
           <form method="dialog">
             <Button variant="primary" type="submit">

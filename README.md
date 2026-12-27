@@ -43,6 +43,8 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### Title search
 
+Select **Search** to find movies and series beyond the six featured titles. Open a result for its synopsis. Press Escape once to return to that result and again to close search. Ratings are currently limited to featured titles. Search results describe the catalog and do not guarantee a playable source.
+
 Send `{"query":"Dune"}` as JSON to `POST /api/catalog/search`. The server forwards the phrase to [TMDB multi search](https://developer.themoviedb.org/reference/search-multi). The request body keeps search terms out of Spool URLs. Spool does not save searches. The API accepts 1–100 characters after trimming, rejects control characters and allows four simultaneous searches.
 
 The response contains up to 20 movies and series from the first page, in TMDB order. People and titles flagged as adult are excluded. Each result has a kind, TMDB ID and title. Year, synopsis and poster can be missing. An empty `titles` array means no matches on that page. HTTP 503 indicates an unavailable search.
