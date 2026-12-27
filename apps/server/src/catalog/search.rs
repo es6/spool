@@ -12,9 +12,9 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Catalog, CatalogError, Kind, title::image_path};
+use super::{Catalog, CatalogError, CatalogState, TitleType, title::image_path};
 
-pub(super) fn route() -> MethodRouter<Option<Catalog>> {
+pub(super) fn route() -> MethodRouter<CatalogState> {
     post(search).layer(DefaultBodyLimit::max(4096))
 }
 
@@ -32,7 +32,7 @@ struct SearchResults {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SearchTitle {
-    kind: Kind,
+    kind: TitleType,
     tmdb_id: u32,
     title: String,
     year: Option<u16>,
@@ -41,7 +41,7 @@ struct SearchTitle {
 }
 
 async fn search(
-    State(catalog): State<Option<Catalog>>,
+    State(catalog): State<CatalogState>,
     body: Result<Json<SearchRequest>, JsonRejection>,
 ) -> impl IntoResponse {
     let response = match body {
@@ -59,13 +59,14 @@ fn invalid_query() -> Response {
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }
 
-async fn handle(catalog: Option<Catalog>, raw: &str) -> Response {
+async fn handle(catalog: CatalogState, raw: &str) -> Response {
     let query = raw.trim();
     if raw.chars().any(char::is_control) || !(1..=100).contains(&query.chars().count()) {
         return invalid_query();
     }
-    let Some(catalog) = catalog else {
-        return CatalogError::Unconfigured.into_response();
+    let catalog = match catalog {
+        Ok(catalog) => catalog,
+        Err(error) => return error.into_response(),
     };
     let Ok(_permit) = catalog.searches.try_acquire() else {
         tracing::warn!("search capacity reached");
@@ -107,8 +108,8 @@ fn search_title(item: &Value) -> Option<SearchTitle> {
         return None;
     }
     let (kind, name, date) = match item["media_type"].as_str()? {
-        "movie" => (Kind::Movie, "title", "release_date"),
-        "tv" => (Kind::Series, "name", "first_air_date"),
+        "movie" => (TitleType::Movie, "title", "release_date"),
+        "tv" => (TitleType::Series, "name", "first_air_date"),
         _ => return None,
     };
     let tmdb_id = u32::try_from(item["id"].as_u64()?).ok()?;
