@@ -191,6 +191,13 @@
   background: var(--surface);
   color: inherit;
 }
+.home dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.home dialog > div {
+  overflow-y: auto;
+}
 .home dialog::backdrop {
   background: #000b;
 }

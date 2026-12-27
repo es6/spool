@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info, Pause, Play } from 'lucide-react'
 import { Button, IconButton } from '../ui/Button'
 import { artwork, useFeatured, type Title } from './featured'
+import { Ratings } from './Ratings'
 import { showcase } from './showcase'
 import styles from './Home.module.css'
 
@@ -261,8 +262,11 @@ export const Home = () => {
       )}
       {details && (
         <dialog aria-labelledby="details-title" ref={showDetails} onClose={() => setDetails(null)}>
-          <h2 id="details-title">{details.title}</h2>
-          <p>{details.overview ?? 'No synopsis available.'}</p>
+          <div>
+            <h2 id="details-title">{details.title}</h2>
+            <p>{details.overview ?? 'No synopsis available.'}</p>
+            <Ratings key={details.kind + details.tmdbId} title={details} />
+          </div>
           <form method="dialog">
             <Button variant="primary" type="submit">
               Close
