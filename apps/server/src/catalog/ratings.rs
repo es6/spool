@@ -18,15 +18,15 @@ use tokio::{
     time::{Instant, timeout},
 };
 
-use super::{FEATURED, Kind};
+use super::{FEATURED_TITLES, TitleType};
 
-type TitleId = (Kind, u32);
+type TitleId = (TitleType, u32);
 
 struct Provider {
     base_url: Url,
     key: String,
     client: Client,
-    cache: [Arc<Mutex<Option<Cached>>>; FEATURED.len()],
+    cache: [Arc<Mutex<Option<Cached>>>; FEATURED_TITLES.len()],
 }
 
 struct Cached {
@@ -62,7 +62,7 @@ async fn ratings(
 ) -> Response {
     let index = path
         .ok()
-        .and_then(|Path(title)| FEATURED.iter().position(|&item| item == title));
+        .and_then(|Path(title)| FEATURED_TITLES.iter().position(|&item| item == title));
     let Some(index) = index else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -91,7 +91,7 @@ impl Provider {
 
         // Keep this title's refresh alive if the first viewer disconnects.
         tokio::spawn(async move {
-            let result = self.fetch(FEATURED[index]).await;
+            let result = self.fetch(FEATURED_TITLES[index]).await;
             let ttl = if result.is_some() {
                 Duration::from_secs(6 * 3600)
             } else {
@@ -110,8 +110,8 @@ impl Provider {
     async fn fetch(&self, (kind, id): TitleId) -> Option<Ratings> {
         const MAX_BYTES: usize = 512 * 1024;
         let resource = match kind {
-            Kind::Movie => "movie",
-            Kind::Series => "show",
+            TitleType::Movie => "movie",
+            TitleType::Series => "show",
         };
         let mut url = self
             .base_url
@@ -157,7 +157,7 @@ impl Provider {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Ratings {
-    kind: Kind,
+    kind: TitleType,
     tmdb_id: u32,
     imdb: Option<Rating>,
     rotten_tomatoes: Option<Rating>,

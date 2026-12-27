@@ -1,4 +1,4 @@
-use super::super::{router, tests::with_provider};
+use super::super::{CatalogError, router, tests::with_provider};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -60,7 +60,7 @@ async fn one_encoded_query_returns_distinct_titles_in_provider_order() {
 
 #[tokio::test]
 async fn invalid_queries_are_rejected_before_looking_for_a_token() {
-    let app = router(None);
+    let app = router(Err(CatalogError::Unconfigured));
     for body in [
         json!({}),
         json!({"query":"  "}),
@@ -75,6 +75,14 @@ async fn invalid_queries_are_rejected_before_looking_for_a_token() {
     let (status, body) = request(&app, json!({"query":"海".repeat(100)})).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "catalog_unconfigured");
+}
+
+#[tokio::test]
+async fn search_preserves_catalog_setup_failures() {
+    let app = router(Err(CatalogError::ClientInitialization));
+    let (status, body) = request(&app, json!({"query":"North"})).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "catalog_client_initialization_failed");
 }
 
 #[tokio::test]
