@@ -8,8 +8,15 @@
 }
 
 .ratings dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   color: #d0bda9;
   font-size: 0.8125rem;
+}
+
+.ratings svg {
+  flex-shrink: 0;
 }
 
 .ratings dd {
