@@ -151,7 +151,7 @@ const movieRatings = {
   tmdbId: 7,
   letterboxd: { value: 4.4, votes: 135 },
   imdb: { value: 8.4, votes: 42 },
-  rottenTomatoes: { value: 92, votes: 25 },
+  rottenTomatoes: { value: 60, votes: 25 },
 }
 
 test('scores for another kind or ID are discarded even when the ratings are valid', () => {
@@ -183,14 +183,34 @@ test.describe('title ratings', () => {
     expect(requests).toEqual([])
     await info.press('Enter')
     const ratings = page.getByLabel('Ratings', { exact: true })
-    await expect(ratings).toContainText(/Letterboxd\s*4\.4\s*\/\s*5/)
-    await expect(ratings).toContainText(/IMDb\s*8\.4\s*\/\s*10/)
-    await expect(ratings).toContainText(/Rotten Tomatoes\s*92%/)
-    await expect(ratings.locator('dt svg[aria-hidden="true"]')).toHaveCount(3)
+    await expect(ratings.getByRole('link', { name: /Letterboxd.*4\.4 \/ 5/ })).toHaveAttribute(
+      'href',
+      'https://letterboxd.com/tmdb/7',
+    )
+    await expect(ratings.getByRole('listitem')).toHaveText(['4.4 / 5', '8.4 / 10', '60%'])
+    await expect(ratings.getByAltText('IMDb')).toBeVisible()
+    await expect(ratings.getByAltText('Rotten Tomatoes, Fresh')).toBeVisible()
     expect(requests).toEqual(['/api/catalog/movie/7/ratings'])
     expect(await ratings.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
     await page.keyboard.press('Escape')
     await expect(info).toBeFocused()
+  })
+
+  test('a score just below Fresh links the splat to the matching film', async ({ page }) => {
+    const dune = { ...movie, title: 'Dune: Part Two', tmdbId: 693134 }
+    await page.route(catalog, (route) =>
+      route.fulfill({ json: { titles: [dune], partial: false } }),
+    )
+    await page.route('https://image.tmdb.org/**', (route) => route.abort())
+    await page.route(ratingsRequest, (route) =>
+      route.fulfill({
+        json: { ...movieRatings, tmdbId: dune.tmdbId, rottenTomatoes: { value: 59, votes: 100 } },
+      }),
+    )
+    await page.goto('/')
+    await page.getByRole('button', { name: 'More info' }).click()
+    const rating = page.getByRole('link', { name: /Rotten Tomatoes, Rotten.*59%/ })
+    await expect(rating).toHaveAttribute('href', 'https://www.rottentomatoes.com/m/dune_part_two')
   })
 
   test('an invalid Letterboxd score leaves a real zero percent visible', async ({ page }) => {
@@ -208,7 +228,8 @@ test.describe('title ratings', () => {
     await page.getByRole('button', { name: 'North', exact: true }).click()
     const ratings = page.getByLabel('Ratings', { exact: true })
     await expect(ratings).toContainText('0%')
-    await expect(ratings).not.toContainText(/Letterboxd|IMDb/)
+    await expect(ratings.getByRole('listitem')).toHaveCount(1)
+    await expect(ratings.getByAltText('Rotten Tomatoes, Rotten')).toBeVisible()
   })
 
   test('leaving a movie cancels the lookup before viewing a series with the same ID', async ({
@@ -231,7 +252,7 @@ test.describe('title ratings', () => {
     await page.getByRole('button', { name: 'South', exact: true }).click()
     await cancelled
     const ratings = page.getByLabel('Ratings', { exact: true })
-    await expect(ratings).toContainText('IMDb')
-    await expect(ratings).not.toContainText('Letterboxd')
+    await expect(ratings.getByAltText('IMDb')).toBeVisible()
+    await expect(ratings.getByAltText('Letterboxd')).toHaveCount(0)
   })
 })
