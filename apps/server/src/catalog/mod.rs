@@ -115,7 +115,7 @@ impl Catalog {
     }
 
     async fn refresh(&self) -> Result<Featured, CatalogError> {
-        let requests = FEATURED_TITLES.map(|(kind, id)| self.lookup(kind, id));
+        let requests = FEATURED_TITLES.map(|(title_type, id)| self.lookup(title_type, id));
         let mut titles = Vec::new();
         let mut rejected = 0;
         let mut unavailable = 0;
@@ -139,9 +139,9 @@ impl Catalog {
         }
     }
 
-    async fn lookup(&self, kind: TitleType, id: u32) -> Result<Title, CatalogError> {
+    async fn lookup(&self, title_type: TitleType, id: u32) -> Result<Title, CatalogError> {
         use CatalogError::Unavailable;
-        let resource = match kind {
+        let resource = match title_type {
             TitleType::Movie => "movie",
             TitleType::Series => "tv",
         };
@@ -150,7 +150,7 @@ impl Catalog {
             self.base_url
         );
         let bytes = self.fetch(url).await?;
-        normalize(kind, id, &bytes).ok_or(Unavailable)
+        normalize(title_type, id, &bytes).ok_or(Unavailable)
     }
 
     async fn fetch(&self, url: impl reqwest::IntoUrl) -> Result<Vec<u8>, CatalogError> {
