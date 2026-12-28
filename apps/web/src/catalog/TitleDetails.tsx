@@ -1,5 +1,6 @@
 import styles from './TitleDetails.module.css'
 import { Button } from '../ui/Button'
+import { Heading } from '../ui/Heading'
 import type { Title } from './title'
 
 interface TitleDetailsProps {
@@ -16,9 +17,9 @@ export const TitleDetails = ({ title, onClose }: TitleDetailsProps) => (
     ref={showDetails}
     onClose={onClose}
   >
-    <h2 className={styles.title} id="details-title">
+    <Heading as="h2" variant="section" id="details-title">
       {title.title}
-    </h2>
+    </Heading>
     <p>{title.overview ?? 'No synopsis available.'}</p>
     <form method="dialog">
       <Button variant="primary" type="submit">

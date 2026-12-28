@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { artworkPath } from './artwork'
 
-export const titleType = z.enum(['movie', 'series'])
-export type TitleType = z.infer<typeof titleType>
-export const titleFields = z.object({
-  kind: titleType,
+export const titleTypeSchema = z.enum(['movie', 'series'])
+export type TitleType = z.infer<typeof titleTypeSchema>
+
+export const titleSchema = z.object({
+  kind: titleTypeSchema,
   tmdbId: z.int().positive(),
   title: z.string().trim().min(1),
   overview: z
@@ -15,7 +16,9 @@ export const titleFields = z.object({
   posterPath: artworkPath.nullable(),
 })
 
-export const toTitle = <T extends z.infer<typeof titleFields>>({ kind, ...title }: T) => ({
+type ApiTitle = z.infer<typeof titleSchema>
+
+export const toTitle = <T extends ApiTitle>({ kind, ...title }: T) => ({
   ...title,
   titleType: kind,
 })

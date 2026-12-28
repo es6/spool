@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/dm-sans'
 import './ui/global.css'
 import { App } from './App'
-import { Credits } from './catalog/Credits'
+import { CatalogCredits } from './catalog/CatalogCredits'
 import { Home } from './catalog/Home'
 
 const isSamplePage = location.pathname === '/umbra'
@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')!).render(
   ) : (
     <>
       <Home />
-      <Credits />
+      <CatalogCredits />
     </>
   ),
 )
