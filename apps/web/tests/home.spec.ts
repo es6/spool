@@ -23,14 +23,23 @@ test('artwork accepts only TMDB file paths', () => {
   expect(selection.safeParse({ titles: [unsafe], partial: false }).success).toBe(false)
 })
 
-test('a shared numeric ID keeps movie and series distinct on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 720 })
+const openSelection = async (page: Page, partial = false) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route(catalog, (route) =>
-    route.fulfill({ json: { titles: [movie, series], partial: true } }),
+    route.fulfill({ json: { titles: [movie, series], partial } }),
   )
   await page.goto('/')
+}
+
+test('partial results fit narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await openSelection(page, true)
   await expect(page.getByRole('status')).toContainText('unavailable')
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
+})
+
+test('keyboard focus survives the last arrow and returns from details', async ({ page }) => {
+  await openSelection(page)
   await expect(page.getByLabel('Previous title')).toHaveCount(0)
   await page.getByLabel('Next title').press('Enter')
   await expect(page.getByLabel('Show South')).toBeFocused()
@@ -40,10 +49,15 @@ test('a shared numeric ID keeps movie and series distinct on mobile', async ({ p
   await expect(page.getByRole('dialog', { name: 'South' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(info).toBeFocused()
+})
+
+test('filtering distinguishes a movie and a series with the same ID', async ({ page }) => {
+  await openSelection(page)
+  await page.getByRole('button', { name: 'Series' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('South')
   await page.getByRole('button', { name: 'Movies' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('North')
   await expect(page.getByLabel('Resume rotation')).toHaveCount(0)
-  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
 })
 
 test('catalog failures keep server diagnostics out of the viewer alert', async ({ page }) => {
@@ -52,7 +66,7 @@ test('catalog failures keep server diagnostics out of the viewer alert', async (
   )
   await page.goto('/')
   const alert = page.getByRole('alert')
-  await expect(alert).toBeVisible()
+  await expect(alert).toContainText('needs attention from your host')
   await expect(alert).not.toContainText(/server|configuration|client|token|TMDB/i)
   await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
 })

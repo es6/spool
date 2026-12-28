@@ -38,4 +38,4 @@ const features: Partial<Record<string, Feature>> = {
   },
 }
 
-export const showcase = (title: FeaturedTitle) => features[titleKey(title)]
+export const getCuratedFeature = (title: FeaturedTitle) => features[titleKey(title)]
