@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
 import { artworkPath, backdropSchema } from './artwork'
-
 import { titleFields, toTitle } from './title'
 import { catalogFailure, type CatalogFailure } from './catalogFailure'
 

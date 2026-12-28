@@ -37,7 +37,7 @@ const TitleGrid = ({ titles, onDetails }: GridProps) => (
       <Button className={styles.titleButton} key={titleKey(title)} onClick={() => onDetails(title)}>
         <Poster path={title.posterPath} />
         <span>{title.title}</span>
-        <small>
+        <small className={styles.metadata}>
           {title.titleType === 'movie' ? 'Movie' : 'Series'}
           {typeof title.year === 'number' && ' · ' + title.year}
         </small>

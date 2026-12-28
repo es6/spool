@@ -5,7 +5,6 @@ import { titleKey, type Title, type TitleType } from './title'
 import { FeaturedCatalog } from './FeaturedCatalog'
 import { CatalogSearch } from './Search'
 import { Search } from 'lucide-react'
-import { getCuratedFeature } from './showcase'
 import { TitleDetails } from './TitleDetails'
 import styles from './Home.module.css'
 
@@ -32,8 +31,16 @@ export const Home = () => {
     setSearching(false)
     searchButton.current?.focus()
   }
-  const isFeatured = (title: Title) =>
-    featured.some((item) => titleKey(item) === titleKey(title)) || Boolean(getCuratedFeature(title))
+  const canRequestRatings = (title: Title) => {
+    if (state.status === 'loading') {
+      return false
+    }
+    // Only the server can confirm eligibility when the featured list is incomplete.
+    if (state.status === 'error' || state.data.partial) {
+      return true
+    }
+    return featured.some((item) => titleKey(item) === titleKey(title))
+  }
 
   return (
     <main className={styles.home} ref={main} tabIndex={-1}>
@@ -88,7 +95,7 @@ export const Home = () => {
       {details && (
         <TitleDetails
           title={details}
-          showRatings={isFeatured(details)}
+          showRatings={canRequestRatings(details)}
           onClose={() => setDetails(null)}
         />
       )}
