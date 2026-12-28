@@ -16,6 +16,7 @@ use title::{Title, TitleType, normalize};
 
 const COMPLETE_TTL: Duration = Duration::from_secs(15 * 60);
 const RETRY_TTL: Duration = Duration::from_secs(30);
+const MAX_CONCURRENT_SEARCHES: usize = 4;
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 
 const FEATURED_TITLES: [(TitleType, u32); 6] = [
@@ -52,7 +53,7 @@ fn router(catalog: CatalogState) -> Router {
 struct Catalog {
     base_url: String,
     client: Client,
-    searches: Arc<tokio::sync::Semaphore>,
+    search_slots: Arc<tokio::sync::Semaphore>,
     cache: Arc<Mutex<Option<CachedSelection>>>,
 }
 
@@ -83,7 +84,7 @@ impl Catalog {
         Ok(Self {
             base_url: base_url.into(),
             client,
-            searches: Arc::new(tokio::sync::Semaphore::new(4)),
+            search_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_SEARCHES)),
             cache: Arc::default(),
         })
     }
@@ -154,21 +155,27 @@ impl Catalog {
 
     async fn fetch(&self, url: impl reqwest::IntoUrl) -> Result<Vec<u8>, CatalogError> {
         use CatalogError::Unavailable;
-        let mut response = self.client.get(url).send().await.map_err(|_| Unavailable)?;
+        let response = self.client.get(url).send().await.map_err(|_| Unavailable)?;
         match response.status() {
             StatusCode::OK => {}
             StatusCode::UNAUTHORIZED => return Err(CatalogError::Rejected),
             _ => return Err(Unavailable),
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| Unavailable)? {
-            if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
-                return Err(Unavailable);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(bytes)
+        read_bounded(response, MAX_RESPONSE_BYTES)
+            .await
+            .ok_or(Unavailable)
     }
+}
+
+async fn read_bounded(mut response: reqwest::Response, limit: usize) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > limit {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(bytes)
 }
 
 #[derive(Clone, Serialize)]

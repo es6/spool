@@ -1,5 +1,6 @@
+import { useState, useEffect } from 'react'
 import { z } from 'zod'
-import type { Title } from './featured'
+import { titleType, type Title, type TitleType } from './title'
 
 const rating = (minimum: number, maximum: number) =>
   z
@@ -8,19 +9,49 @@ const rating = (minimum: number, maximum: number) =>
     .catch(null)
 
 const ratings = z.object({
-  kind: z.enum(['movie', 'series']),
+  kind: titleType,
   tmdbId: z.int().positive(),
   letterboxd: rating(0.5, 5),
   imdb: rating(1, 10),
   rottenTomatoes: rating(0, 100),
 })
 
-export type TitleRatings = z.infer<typeof ratings>
-
-export const parseRatings = (body: unknown, kind: Title['kind'], tmdbId: number) => {
+export const parseRatings = (body: unknown, expectedType: TitleType, tmdbId: number) => {
   const { data } = ratings.safeParse(body)
-  if (!data || data.kind !== kind || data.tmdbId !== tmdbId) {
+  if (!data || data.kind !== expectedType || data.tmdbId !== tmdbId) {
     return null
   }
-  return data.letterboxd || data.imdb || data.rottenTomatoes ? data : null
+  const { letterboxd, imdb, rottenTomatoes } = data
+  return { letterboxd, imdb, rottenTomatoes }
+}
+
+export const useTitleRatings = ({ titleType, tmdbId }: Title) => {
+  const [scores, setScores] = useState<ReturnType<typeof parseRatings>>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+    const load = async () => {
+      try {
+        const response = await fetch(`/api/catalog/${titleType}/${tmdbId}/ratings`, {
+          mode: 'same-origin',
+          redirect: 'error',
+          signal,
+        })
+        if (!response.ok) {
+          return
+        }
+        const data = parseRatings(await response.json(), titleType, tmdbId)
+        if (data && !signal.aborted) {
+          setScores(data)
+        }
+      } catch {
+        return
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [titleType, tmdbId])
+
+  return scores
 }
