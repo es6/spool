@@ -45,7 +45,7 @@ docs/decisions/                short rationale for consequential changes
 
 ### Rules for keeping code easy to review
 
-Keep each PR focused on one behavior. Aim for at most 500 changed lines, counting additions and deletions. Split larger changes where practical. Disclose generated files separately and isolate large lockfile updates in their own commit. Explain any unavoidable oversize diff in the PR description.
+Keep each PR focused on one behavior. Use 500 changed lines including deletions as a review target. When a larger diff keeps a change coherent, explain why and give reviewers a reading order. Disclose generated files separately and isolate large lockfile updates in their own commit.
 
 Run `.\web.ps1 check` from the root for Prettier, ESLint, strict TypeScript and the production build. Use `.\web.ps1 format` to apply Prettier and `.\web.ps1 lint` to run ESLint alone. Run `.\web.ps1 test` for playback or API changes.
 
@@ -74,14 +74,14 @@ CI starts fresh servers and rejects focused, skipped or flaky tests. Local runs 
 
 ### Frontend conventions
 
-- Use `const` arrows for named functions and components. Keep generators as `function*`. Move destructuring into the body when it makes the signature hard to scan. Use braces for control flow and prefer the positive case first in simple ternaries. Avoid nesting and side effects in ternaries.
+- Use `const` arrows for named functions and components. Keep generators as `function*`. Prefer named props interfaces. Move destructuring into the body when it makes the signature hard to scan. Use braces for control flow and prefer the positive case first in simple ternaries. Avoid nesting and side effects in ternaries.
 - Prefer clearer names and simpler control flow before adding a comment. Keep comments for external constraints or surprising behavior a future edit could break.
 - Start work caused by a click in the event handler. Give one hook ownership of a request and its cancellation. Use effects for lifecycle cleanup and synchronization with external systems. Keep reducers pure.
 - Model mutually exclusive states as discriminated unions. Keep switches exhaustive and branches short. Extract a view when its markup obscures the decision. Preserve the identity of a live video element across metadata and source selection.
 - Validate external data at the boundary and infer internal types from the schema. Keep origin restrictions and failure behavior explicit. Avoid repeating validation in components.
 - Prefer semantic HTML and CSS Modules. Share a component when it owns repeated visual or accessibility decisions. Keep heading level independent of appearance. See [state and component ownership](ARCHITECTURE.md#player-controls-and-state-ownership).
 - Test a schema or transition without a browser. Use Chrome for media decoding, focus, cancellation and timed cues. A table of named cases works when only inputs and expectations vary. Separate journeys with different actions or failure paths. Keep fixture mechanics outside the story and synchronize on observable events.
-- During review, identify the owner of each side effect and the mistake each new test would catch. Check whether the viewer's steps are clear without first reading the mock. Review the actual diff even when every automated check passes.
+- Review the actual diff even when every automated check passes. For correctness, identify the owner of each side effect and the mistake each test catches. For maintainability, check naming, component responsibilities, CSS selectors and whether a reader can follow a test without first reading the mock. Record concrete findings and resolve them before handoff.
 
 ## Tests that justify their maintenance
 

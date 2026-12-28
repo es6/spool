@@ -102,7 +102,7 @@ async fn closing_details_does_not_restart_a_shared_refresh() {
 
 #[tokio::test]
 async fn an_invalid_scale_cannot_hide_a_valid_zero_percent_critics_score() {
-    for value in [8.8, 4.4] {
+    for (case, value) in [("above scale", 8.8), ("inconsistent score", 4.4)] {
         let show = move || async move {
             Json(json!({
                 "type":"show","ids":{"tmdb":95396},
@@ -117,7 +117,7 @@ async fn an_invalid_scale_cannot_hide_a_valid_zero_percent_critics_score() {
         let (status, body) = request(&api, SERIES).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["kind"], "series");
-        assert_eq!(body["letterboxd"], Value::Null);
+        assert_eq!(body["letterboxd"], Value::Null, "{case}");
         assert_eq!(body["imdb"], Value::Null);
         assert_eq!(body["rottenTomatoes"]["value"].as_f64(), Some(0.0));
     }
@@ -149,7 +149,26 @@ async fn wrong_identity_and_redirects_never_supply_ratings() {
 }
 
 #[tokio::test]
-async fn unlisted_titles_spend_no_quota_and_failures_are_cached_and_redacted() {
+async fn unlisted_and_invalid_titles_spend_no_quota() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let api = with_provider(Router::new().fallback(move || async move {
+        count.fetch_add(1, Ordering::Relaxed);
+        StatusCode::OK
+    }))
+    .await;
+    for path in [
+        "/api/catalog/series/693134/ratings",
+        "/api/catalog/person/693134/ratings",
+        "/api/catalog/movie/abc/ratings",
+    ] {
+        assert_eq!(request(&api, path).await.0, StatusCode::NOT_FOUND, "{path}");
+    }
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn failures_are_cached_and_redacted() {
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
     let limited = move || async move {
@@ -157,19 +176,61 @@ async fn unlisted_titles_spend_no_quota_and_failures_are_cached_and_redacted() {
         (StatusCode::TOO_MANY_REQUESTS, "test&key")
     };
     let api = with_provider(Router::new().fallback(limited)).await;
-    assert_eq!(
-        request(&api, "/api/catalog/series/693134/ratings").await.0,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(calls.load(Ordering::Relaxed), 0);
     let failure = request(&api, MOVIE).await;
     assert_eq!(failure.0, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(failure.1["code"], "ratings_unavailable");
     assert!(!failure.1.to_string().contains("test&key"));
     assert_eq!(request(&api, MOVIE).await, failure);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn missing_key_disables_only_ratings() {
+    let failure = (
+        StatusCode::SERVICE_UNAVAILABLE,
+        json!({"code":"ratings_unavailable"}),
+    );
     assert_eq!(
         request(&router("http://127.0.0.1", None), MOVIE).await,
         failure
     );
+}
+
+#[tokio::test]
+async fn oversized_valid_json_is_rejected() {
+    let provider=Router::new().fallback(||async{Json(json!({"type":"movie","ids":{"tmdb":693134},"ratings": [], "padding":"x".repeat(512*1024)}))});
+    let api = with_provider(provider).await;
+    assert_eq!(
+        request(&api, MOVIE).await.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[tokio::test]
+async fn a_pending_movie_refresh_does_not_block_a_series() {
+    let started = Arc::new(Notify::new());
+    let entered = started.clone();
+    let provider = Router::new()
+        .route(
+            "/tmdb/movie/693134/",
+            get(move || async move {
+                entered.notify_one();
+                std::future::pending::<StatusCode>().await
+            }),
+        )
+        .route(
+            "/tmdb/show/95396/",
+            get(|| async { Json(json!({"type":"show","ids":{"tmdb":95396},"ratings":[]})) }),
+        );
+    let api = with_provider(provider).await;
+    let first = api.clone();
+    let movie = tokio::spawn(async move { request(&first, MOVIE).await });
+    timeout(Duration::from_secs(2), started.notified())
+        .await
+        .unwrap();
+    let series = timeout(Duration::from_secs(2), request(&api, SERIES))
+        .await
+        .unwrap();
+    assert_eq!(series.0, StatusCode::OK);
+    movie.abort();
 }
