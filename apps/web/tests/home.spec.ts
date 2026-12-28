@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test'
-import { selection, type Title } from '../src/catalog/featured'
+import { getBackdropSrcSet } from '../src/catalog/artwork'
+import { expect, test, type Page } from '@playwright/test'
+import { selection } from '../src/catalog/featured'
 
-const movie: Title = {
+const movie = {
   kind: 'movie',
   tmdbId: 7,
   title: 'North',
@@ -10,7 +11,7 @@ const movie: Title = {
   logoPath: null,
   backdrop: null,
 }
-const series: Title = { ...movie, kind: 'series', title: 'South' }
+const series = { ...movie, kind: 'series', title: 'South' }
 const catalog = '**/api/catalog/featured'
 
 test('artwork accepts only TMDB file paths', () => {
@@ -41,12 +42,15 @@ test('a shared numeric ID keeps movie and series distinct on mobile', async ({ p
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
 })
 
-test('client setup failures direct the viewer to server configuration', async ({ page }) => {
+test('catalog failures keep server diagnostics out of the viewer alert', async ({ page }) => {
   await page.route(catalog, (route) =>
     route.fulfill({ status: 503, json: { code: 'catalog_client_initialization_failed' } }),
   )
   await page.goto('/')
-  await expect(page.getByRole('alert')).toContainText('Check the server configuration')
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeVisible()
+  await expect(alert).not.toContainText(/server|configuration|client|token|TMDB/i)
+  await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
 })
 
 test('keyboard retry restores focus and starts rotation', async ({ page }) => {
@@ -61,7 +65,8 @@ test('keyboard retry restores focus and starts rotation', async ({ page }) => {
     { times: 1 },
   )
   await page.goto('/')
-  await expect(page.getByRole('alert')).toContainText('Set the TMDB read token')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).not.toContainText(/token|TMDB/i)
   await page.getByRole('button', { name: 'Retry' }).press('Enter')
   await expect(page.getByRole('heading', { name: 'North' })).toBeVisible()
   await expect(page.getByRole('main')).toBeFocused()
@@ -103,7 +108,7 @@ test('the player remains reachable during an outage', async ({ page }) => {
   await expect(page.getByRole('alert')).toBeVisible()
 })
 
-test('rotation stops while the viewer reads details', async ({ page }) => {
+const openRotatingShowcase = async (page: Page) => {
   await page.clock.install()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.route(catalog, (route) =>
@@ -112,12 +117,51 @@ test('rotation stops while the viewer reads details', async ({ page }) => {
   await page.goto('/')
   const heading = page.getByRole('heading', { level: 1 })
   await expect(heading).toHaveText('North')
+  return heading
+}
+
+test('rotation stops while the viewer reads details', async ({ page }) => {
+  const heading = await openRotatingShowcase(page)
   await page.clock.fastForward(8100)
   await expect(heading).toHaveText('South')
   await page.getByRole('button', { name: 'More info' }).click()
   await page.clock.fastForward(8100)
   await page.keyboard.press('Escape')
   await expect(heading).toHaveText('South')
+})
+
+test('a hidden tab gets a fresh rotation interval when it becomes visible', async ({ page }) => {
+  const heading = await openRotatingShowcase(page)
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+
+  await page.clock.fastForward(6000)
+  await setHidden(true)
+  await page.clock.fastForward(8100)
+  await expect(heading).toHaveText('North')
+  await setHidden(false)
+  await page.clock.fastForward(3000)
+  await expect(heading).toHaveText('North')
+  await page.clock.fastForward(5100)
+  await expect(heading).toHaveText('South')
+})
+
+test('motion preference changes preserve a deliberate pause', async ({ page }) => {
+  const heading = await openRotatingShowcase(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.getByLabel('Resume rotation')).toBeVisible()
+  await page.clock.fastForward(8100)
+  await expect(heading).toHaveText('North')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.getByLabel('Pause rotation').click()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.clock.fastForward(8100)
+  await expect(heading).toHaveText('North')
+  await expect(page.getByLabel('Resume rotation')).toBeVisible()
 })
 
 test('pausing the showcase survives a filter change', async ({ page }) => {
@@ -135,4 +179,31 @@ test('pausing the showcase survives a filter change', async ({ page }) => {
   await page.getByLabel('Resume rotation').press('Enter')
   await page.clock.fastForward(8100)
   await expect(heading).toHaveText('West')
+})
+
+test('backdrops never duplicate or upscale the original width', () => {
+  expect(getBackdropSrcSet({ path: '/scene.jpg', width: 1280 })).toBe(
+    'https://image.tmdb.org/t/p/w780/scene.jpg 780w, https://image.tmdb.org/t/p/original/scene.jpg 1280w',
+  )
+})
+
+test('keyboard focus holds the selected title until it leaves the showcase', async ({ page }) => {
+  const heading = await openRotatingShowcase(page)
+  const sample = page.getByRole('link', { name: 'Play sample' })
+  await sample.focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'More info' })).toBeFocused()
+  await page.clock.fastForward(8100)
+  await expect(heading).toHaveText('North')
+  await page.keyboard.press('Shift+Tab')
+  await expect(sample).toBeFocused()
+  await page.clock.fastForward(8100)
+  await expect(heading).toHaveText('South')
+})
+test('malformed titles show a recoverable error', async ({ page }) => {
+  await page.route(catalog, (route) =>
+    route.fulfill({ json: { titles: [{ ...movie, kind: 'person' }], partial: false } }),
+  )
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Please try again')
 })

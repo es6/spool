@@ -1,0 +1,16 @@
+.dialog {
+  width: min(32rem, 90vw);
+  border: 1px solid #fff2;
+  border-radius: 1rem;
+  padding: 2rem;
+  background: var(--surface);
+  color: inherit;
+}
+.dialog::backdrop {
+  background: #000b;
+}
+
+.title {
+  font-size: clamp(1.3rem, 1.75vw, 2.3rem);
+  margin: 0 0 0.65em;
+}
