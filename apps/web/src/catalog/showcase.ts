@@ -1,15 +1,18 @@
 import { titleKey } from './title'
 import type { FeaturedTitle } from './featured'
-
 import type { BackdropImage } from './artwork'
 
-interface Feature {
+interface CuratedBackdrop extends BackdropImage {
+  presentation: 'offsetRight' | 'lowerRight' | 'alignRight'
+}
+
+interface CuratedFeature {
   copy: string
-  backdrop?: BackdropImage & { presentation: 'offsetRight' | 'lowerRight' | 'alignRight' }
+  backdrop?: CuratedBackdrop
   logo?: string
 }
 
-const features: Partial<Record<string, Feature>> = {
+const features: Partial<Record<string, CuratedFeature>> = {
   'movie:693134': {
     backdrop: {
       path: '/87IVlclAfWL6mdicU1DDuxdwXwe.jpg',

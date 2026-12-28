@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../ui/Button'
+import { Heading } from '../ui/Heading'
 import { useFeatured } from './featured'
 import { titleKey, type Title, type TitleType } from './title'
 import { FeaturedShowcase } from './FeaturedShowcase'
@@ -101,9 +102,9 @@ export const Home = () => {
             detailsOpen={!!details}
             onDetails={setDetails}
           />
-          <h2 className={styles.heading}>
+          <Heading as="h2" variant="section">
             {filter.id === 'home' ? 'Featured titles' : filter.label}
-          </h2>
+          </Heading>
           <div className={styles.shelf}>
             {titles.map((title) => (
               <Button
