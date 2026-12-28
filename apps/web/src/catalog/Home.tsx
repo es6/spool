@@ -19,13 +19,10 @@ const filters: Filter[] = [
 ]
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-export const Home = () => {
-  const { state, retry } = useFeatured()
-  const [filter, setFilter] = useState(home)
-  const [details, setDetails] = useState<Title | null>(null)
+const useRotationPause = () => {
   const [viewerPaused, setViewerPaused] = useState(false)
   const [motionPaused, setMotionPaused] = useState(reducedMotion.matches)
-  const changePause = (paused: boolean) => {
+  const setPaused = (paused: boolean) => {
     setViewerPaused(paused)
     if (!paused) {
       setMotionPaused(false)
@@ -37,6 +34,14 @@ export const Home = () => {
     return () => reducedMotion.removeEventListener('change', update)
   }, [])
 
+  return { paused: viewerPaused || motionPaused, setPaused }
+}
+
+export const Home = () => {
+  const { state, retry } = useFeatured()
+  const [filter, setFilter] = useState(home)
+  const [details, setDetails] = useState<Title | null>(null)
+  const { paused, setPaused } = useRotationPause()
   const main = useRef<HTMLElement>(null)
 
   const titles =
@@ -90,8 +95,8 @@ export const Home = () => {
         <>
           <FeaturedShowcase
             key={filter.id}
-            paused={viewerPaused || motionPaused}
-            onPause={changePause}
+            paused={paused}
+            onPausedChange={setPaused}
             titles={titles}
             detailsOpen={!!details}
             onDetails={setDetails}
