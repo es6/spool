@@ -13,7 +13,8 @@ pub(super) enum TitleType {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Title {
-    kind: TitleType,
+    #[serde(rename = "kind")]
+    title_type: TitleType,
     tmdb_id: u32,
     title: String,
     overview: Option<String>,
@@ -64,9 +65,9 @@ fn backdrop(image: &Value) -> Option<(u32, &str)> {
     Some((width, path))
 }
 
-pub(super) fn normalize(kind: TitleType, id: u32, bytes: &[u8]) -> Option<Title> {
+pub(super) fn normalize(title_type: TitleType, id: u32, bytes: &[u8]) -> Option<Title> {
     let data: TmdbDetails = serde_json::from_slice(bytes).ok()?;
-    let title = match kind {
+    let title = match title_type {
         TitleType::Movie => data.title,
         TitleType::Series => data.name,
     }?;
@@ -89,7 +90,7 @@ pub(super) fn normalize(kind: TitleType, id: u32, bytes: &[u8]) -> Option<Title>
             .find_map(|item| image_path(item["file_path"].as_str()?))
     });
     Some(Title {
-        kind,
+        title_type,
         tmdb_id: id,
         title: title.trim().to_owned(),
         overview: data.overview,

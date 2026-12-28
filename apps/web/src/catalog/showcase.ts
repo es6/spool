@@ -1,4 +1,5 @@
-import { titleKey, type Title } from './title'
+import { titleKey } from './title'
+import type { FeaturedTitle } from './featured'
 
 import type { BackdropImage } from './artwork'
 
@@ -37,4 +38,4 @@ const features: Partial<Record<string, Feature>> = {
   },
 }
 
-export const getCuratedFeature = (title: Title) => features[titleKey(title)]
+export const getCuratedFeature = (title: FeaturedTitle) => features[titleKey(title)]

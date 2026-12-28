@@ -107,6 +107,16 @@ test('holding Escape closes only details and a second press returns to the heade
   await expect(input).toHaveCount(0)
 })
 
+test('two quick Escape presses close details and search in order', async ({ page }) => {
+  const input = await searchNorth(page)
+  await page.getByRole('button', { name: /North.*Movie.*1984/i }).press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
+  await expect(input).toHaveCount(0)
+})
+
 test('ratings eligibility uses both title type and ID', async ({ page }) => {
   const ratings: string[] = []
   await page.route('**/ratings', (route) => {
@@ -171,14 +181,14 @@ test('setup failures tell viewers when the host needs to act', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
 })
 
-test('known featured titles can load scores during a featured outage', async ({ page }) => {
+test('the server decides ratings eligibility during a featured outage', async ({ page }) => {
   await page.route('**/api/catalog/featured', (route) => route.fulfill({ status: 503 }))
   await page.route(endpoint, (route) =>
-    route.fulfill({ json: { titles: [{ ...movie, tmdbId: 693134 }] } }),
+    route.fulfill({ json: { titles: [{ ...movie, tmdbId: 123 }] } }),
   )
   const input = await openSearch(page)
   await input.fill('North')
-  const request = page.waitForRequest('**/api/catalog/movie/693134/ratings')
+  const request = page.waitForRequest('**/api/catalog/movie/123/ratings')
   await page.getByRole('button', { name: /North Movie/ }).click()
   await request
 })

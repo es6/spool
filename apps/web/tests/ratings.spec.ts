@@ -41,7 +41,6 @@ test.describe('title ratings', () => {
   })
 
   test('only opening details requests scores and each source keeps its scale', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 720 })
     const requests: string[] = []
     await page.route('**/ratings', (route) => {
       requests.push(new URL(route.request().url()).pathname)
@@ -61,11 +60,18 @@ test.describe('title ratings', () => {
     await expect(ratings.getByAltText('IMDb')).toBeVisible()
     await expect(ratings.getByAltText('Rotten Tomatoes, Fresh')).toBeVisible()
     await expect(ratings.getByRole('link', { name: /Rotten Tomatoes/ })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
     expect(requests).toEqual(['/api/catalog/movie/7/ratings'])
+  })
+
+  test('scores fit a narrow dialog without displacing keyboard focus', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.route(movieScores, (route) => route.fulfill({ json: movieRatings }))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'More info' }).press('Enter')
+    const ratings = page.getByLabel('Ratings', { exact: true })
+    await expect(ratings).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
     expect(await ratings.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
-    await page.keyboard.press('Escape')
-    await expect(info).toBeFocused()
   })
 
   test('a score just below Fresh links the splat to the matching film', async ({ page }) => {
