@@ -14,7 +14,7 @@ export interface CatalogFailure {
   setupRequired: boolean
 }
 
-export const catalogFailure = async (response: Response): Promise<CatalogFailure> => {
+export const parseCatalogFailure = async (response: Response): Promise<CatalogFailure> => {
   const body: unknown = await response.json().catch(() => null)
   return { status: 'error', setupRequired: setupFailure.safeParse(body).success }
 }

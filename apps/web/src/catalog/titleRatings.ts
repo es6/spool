@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { z } from 'zod'
-import { titleType, type Title, type TitleType } from './title'
+import { titleTypeSchema, type Title, type TitleType } from './title'
 
 const rating = (minimum: number, maximum: number) =>
   z
@@ -9,7 +9,7 @@ const rating = (minimum: number, maximum: number) =>
     .catch(null)
 
 const ratings = z.object({
-  kind: titleType,
+  kind: titleTypeSchema,
   tmdbId: z.int().positive(),
   letterboxd: rating(0.5, 5),
   imdb: rating(1, 10),

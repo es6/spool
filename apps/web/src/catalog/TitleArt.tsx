@@ -6,9 +6,10 @@ import { getCuratedFeature } from './showcase'
 interface TitleArtProps {
   title: FeaturedTitle
   variant: 'poster' | 'logo'
+  className?: string
 }
 
-export const TitleArt = ({ title, variant }: TitleArtProps) => {
+export const TitleArt = ({ title, variant, className }: TitleArtProps) => {
   const poster = variant === 'poster'
   const fallback = poster ? title.posterPath : title.logoPath
   const preferred = poster ? null : getCuratedFeature(title)?.logo
@@ -25,6 +26,7 @@ export const TitleArt = ({ title, variant }: TitleArtProps) => {
   }
   return (
     <img
+      className={className}
       alt={title.title}
       src={getArtworkUrl(path, poster ? 'w342' : 'w500')}
       onError={handleError}

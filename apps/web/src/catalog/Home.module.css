@@ -48,10 +48,6 @@
 .filter[aria-pressed='true'] {
   background: #fff6ea30;
 }
-.heading {
-  font-size: clamp(1.3rem, 1.75vw, 2.3rem);
-  margin: 0 0 0.65em;
-}
 .shelf {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

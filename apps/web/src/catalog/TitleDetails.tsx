@@ -2,6 +2,7 @@ import { Ratings } from './Ratings'
 import { titleKey } from './title'
 import styles from './TitleDetails.module.css'
 import { Button } from '../ui/Button'
+import { Heading } from '../ui/Heading'
 import type { Title } from './title'
 
 interface TitleDetailsProps {
@@ -20,9 +21,9 @@ export const TitleDetails = ({ title, showRatings, onClose }: TitleDetailsProps)
     onClose={onClose}
   >
     <div className={styles.body}>
-      <h2 className={styles.title} id="details-title">
+      <Heading as="h2" variant="section" id="details-title">
         {title.title}
-      </h2>
+      </Heading>
       <p>{title.overview ?? 'No synopsis available.'}</p>
       <div aria-live="polite" aria-atomic="true">
         {showRatings && <Ratings key={titleKey(title)} title={title} />}

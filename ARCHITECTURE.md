@@ -42,6 +42,14 @@ Revisit Redux Toolkit if independent screens need to coordinate frequent client-
 
 **Shared UI.** The title, playback details and retry screens use the same button and heading components. CSS custom properties define shared colors, typography, focus treatment and control sizes. Keep layout and artwork in the screen’s CSS Module. Choose the heading level for the document outline and its appearance separately. Ordinary buttons default to `type="button"`. The close control explicitly submits the native dialog form so the browser can restore focus to its opener.
 
+**Component plan after the catalog PR stack merges (#16 through #23).** Build on `Button`, `IconButton` and `Heading` in focused follow-up PRs. Start with the screens that now share behavior.
+
+1. Share dialog labeling, dismissal and focus return across title details, search and playback details. Verify Escape closes only the active dialog and returns focus to its opener.
+2. Consolidate repeated typography, loading, empty and error states with `Text`, `StatusMessage` and accessible loading indicators. Check announcements, reduced motion and narrow screens. Add a spinner or skeleton where the wait warrants one.
+3. Extract `CatalogHeader`, `TitleCard`, `TitleShelf` and `ShowcaseControls` within the catalog. Keep artwork fallback in `TitleArt`. Verify keyboard navigation, focus after filtering and deliberate pause across shelf changes.
+
+Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. Build the slider with the custom player controls milestone.
+
 **Startup timing.** Play and Retry start the clock before lookup and source fallback. A video frame callback supplies the first playing frame's presentation timestamp. A later frame must advance in media time to confirm it. Skip still frames while paused or seeking to the requested position. A manual seek, pause, tab visibility change or completion before confirmation makes the timing unavailable. A failure after a confirmed start belongs to interruption tracking.
 
 Keep only the latest attempt in memory. Back marks a pending attempt abandoned and removes the startup row from the dialog. No timing data leaves the browser. These local observations cannot establish a service-wide success rate.
