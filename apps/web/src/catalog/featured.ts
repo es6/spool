@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
 import { artworkPath, backdropSchema } from './artwork'
-import { titleFields, toTitle } from './title'
-import { catalogFailure, type CatalogFailure } from './catalogFailure'
+import { titleSchema, toTitle } from './title'
+import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
 
-const featuredTitle = titleFields
+const featuredTitle = titleSchema
   .extend({
     logoPath: artworkPath.nullable(),
     backdrop: backdropSchema.nullable(),
@@ -33,7 +33,7 @@ export const useFeatured = () => {
           redirect: 'error',
         })
         if (!response.ok) {
-          const failure = await catalogFailure(response)
+          const failure = await parseCatalogFailure(response)
           if (!controller.signal.aborted) {
             setState(failure)
           }

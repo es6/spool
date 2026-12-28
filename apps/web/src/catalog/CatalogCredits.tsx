@@ -1,5 +1,6 @@
-import styles from './Credits.module.css'
-export const Credits = () => (
+import styles from './CatalogCredits.module.css'
+
+export const CatalogCredits = () => (
   <footer className={styles.credits} aria-label="Credits">
     <a href="https://www.themoviedb.org/">
       <img src="/brand/tmdb.svg" width="72" alt="TMDB" />

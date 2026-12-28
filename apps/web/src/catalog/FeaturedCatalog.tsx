@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../ui/Button'
+import { Heading } from '../ui/Heading'
 import type { Featured } from './featured'
 import { titleKey, type Title } from './title'
 import type { Filter } from './Home'
@@ -71,7 +72,9 @@ export const FeaturedCatalog = (props: FeaturedCatalogProps) => {
         suspended={suspended}
         onDetails={onDetails}
       />
-      <h2 className={styles.heading}>{filter.id === 'home' ? 'Featured titles' : filter.label}</h2>
+      <Heading as="h2" variant="section">
+        {filter.id === 'home' ? 'Featured titles' : filter.label}
+      </Heading>
       <div className={styles.shelf}>
         {titles.map((title) => (
           <Button className={styles.poster} key={titleKey(title)} onClick={() => onDetails(title)}>

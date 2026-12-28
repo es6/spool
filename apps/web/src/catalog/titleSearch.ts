@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { catalogFailure, type CatalogFailure } from './catalogFailure'
-import { titleFields, toTitle } from './title'
+import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
+import { titleSchema, toTitle } from './title'
 
-const searchTitle = titleFields
+const searchTitle = titleSchema
   .extend({ year: z.int().positive().max(9999).nullable() })
   .transform(toTitle)
 const searchResponse = z.object({ titles: z.array(searchTitle).max(20) })
@@ -29,7 +29,7 @@ const searchTitles = async (query: string, signal: AbortSignal): Promise<SearchS
     const { titles } = searchResponse.parse(await response.json())
     return { status: 'ready', titles }
   }
-  return catalogFailure(response)
+  return parseCatalogFailure(response)
 }
 
 export const useTitleSearch = (query: string) => {
