@@ -13,12 +13,15 @@ interface BackdropProps {
 }
 
 const Backdrop = ({ title }: BackdropProps) => {
-  const preferred = getCuratedFeature(title)?.backdrop
-  const [image, setImage] = useState<BackdropImage | null>(preferred ?? title.backdrop)
+  const curatedBackdrop = getCuratedFeature(title)?.backdrop
+  const [image, setImage] = useState<BackdropImage | null>(curatedBackdrop ?? title.backdrop)
   if (!image) {
     return null
   }
-  const presentation = preferred && image === preferred ? styles[preferred.presentation] : undefined
+  const backdropClassName =
+    image === curatedBackdrop
+      ? `${styles.backdropImage} ${styles[curatedBackdrop.presentation]}`
+      : styles.backdropImage
   const handleError = () => {
     const fallback = title.backdrop
     if (image.path === fallback?.path) {
@@ -28,8 +31,9 @@ const Backdrop = ({ title }: BackdropProps) => {
     setImage(fallback)
   }
   return (
-    <picture className={presentation}>
+    <picture className={styles.backdrop}>
       <img
+        className={backdropClassName}
         alt=""
         fetchPriority="high"
         sizes={backdropSizes}
@@ -107,10 +111,15 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
         />
       )}
       <Backdrop key={titleKey(current)} title={current} />
-      <h1>
-        <TitleArt variant="logo" key={titleKey(current)} title={current} />
+      <h1 className={styles.title}>
+        <TitleArt
+          className={styles.titleLogo}
+          variant="logo"
+          key={titleKey(current)}
+          title={current}
+        />
       </h1>
-      {summary && <p>{summary}</p>}
+      {summary && <p className={styles.summary}>{summary}</p>}
       <Button className={styles.moreInfo} variant="secondary" onClick={() => onDetails(current)}>
         <Info size={20} aria-hidden />
         More info
@@ -146,6 +155,8 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
           <div className={styles.dots} ref={dots}>
             {titles.map((title, i) => (
               <button
+                type="button"
+                className={styles.dot}
                 key={titleKey(title)}
                 aria-label={'Show ' + title.title}
                 aria-pressed={i === index}

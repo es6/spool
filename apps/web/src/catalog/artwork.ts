@@ -8,8 +8,8 @@ type ArtworkSize = 'w342' | 'w500' | 'w780' | 'w1280' | 'original'
 export const getArtworkUrl = (file: string, size: ArtworkSize) =>
   `https://image.tmdb.org/t/p/${size}${file}`
 
-const desktopBandwidthCap = 1280
-export const backdropSizes = `(max-width: 1920px) min(100vw, ${desktopBandwidthCap}px), 100vw`
+// Advertise a smaller slot on desktop to reduce artwork downloads.
+export const backdropSizes = '(max-width: 1920px) min(100vw, 1280px), 100vw'
 const backdropWidths = [780, 1280] as const
 
 export const getBackdropSrcSet = ({ path, width }: BackdropImage) => {

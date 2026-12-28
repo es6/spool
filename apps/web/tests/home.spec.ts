@@ -199,7 +199,13 @@ test('pausing the showcase survives a filter change', async ({ page }) => {
   await expect(heading).toHaveText('West')
 })
 
-test('backdrops never duplicate or upscale the original width', () => {
+test('a small backdrop only offers the original, without upscaling', () => {
+  expect(getBackdropSrcSet({ path: '/scene.jpg', width: 600 })).toBe(
+    'https://image.tmdb.org/t/p/original/scene.jpg 600w',
+  )
+})
+
+test('a backdrop matching a preset width offers that width only once', () => {
   expect(getBackdropSrcSet({ path: '/scene.jpg', width: 1280 })).toBe(
     'https://image.tmdb.org/t/p/w780/scene.jpg 780w, https://image.tmdb.org/t/p/original/scene.jpg 1280w',
   )
