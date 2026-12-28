@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FeaturedTitle } from './featured'
 import { getArtworkUrl } from './artwork'
-import { showcase } from './showcase'
+import { getCuratedFeature } from './showcase'
 
 interface TitleArtProps {
   title: FeaturedTitle
@@ -11,7 +11,7 @@ interface TitleArtProps {
 export const TitleArt = ({ title, variant }: TitleArtProps) => {
   const poster = variant === 'poster'
   const fallback = poster ? title.posterPath : title.logoPath
-  const preferred = poster ? null : showcase(title)?.logo
+  const preferred = poster ? null : getCuratedFeature(title)?.logo
   const [path, setPath] = useState(preferred ?? fallback)
   if (!path) {
     return title.title

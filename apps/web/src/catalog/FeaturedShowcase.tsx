@@ -5,7 +5,7 @@ import { titleKey } from './title'
 import type { FeaturedTitle } from './featured'
 import { getArtworkUrl, getBackdropSrcSet, backdropSizes, type BackdropImage } from './artwork'
 import { TitleArt } from './TitleArt'
-import { showcase } from './showcase'
+import { getCuratedFeature } from './showcase'
 import styles from './FeaturedShowcase.module.css'
 
 interface BackdropProps {
@@ -13,7 +13,7 @@ interface BackdropProps {
 }
 
 const Backdrop = ({ title }: BackdropProps) => {
-  const preferred = showcase(title)?.backdrop
+  const preferred = getCuratedFeature(title)?.backdrop
   const [image, setImage] = useState<BackdropImage | null>(preferred ?? title.backdrop)
   if (!image) {
     return null
@@ -44,23 +44,24 @@ const Backdrop = ({ title }: BackdropProps) => {
 interface FeaturedShowcaseProps {
   titles: FeaturedTitle[]
   paused: boolean
-  onPause: (paused: boolean) => void
+  onPausedChange: (paused: boolean) => void
   detailsOpen: boolean
   onDetails: (title: FeaturedTitle) => void
 }
 
 export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
-  const { titles, detailsOpen, onDetails, paused, onPause } = props
+  const { titles, detailsOpen, onDetails, paused, onPausedChange } = props
   const [index, setIndex] = useState(0)
   const [focused, setFocused] = useState(false)
   const current = titles[index]
   const count = titles.length
   const rotating = count > 1 && !paused && !focused && !detailsOpen
   const nextTitle = titles[(index + 1) % count]
-  const nextArt = nextTitle && (showcase(nextTitle)?.backdrop ?? nextTitle.backdrop)
+  const nextArt = nextTitle && (getCuratedFeature(nextTitle)?.backdrop ?? nextTitle.backdrop)
   const dots = useRef<HTMLDivElement>(null)
-  const step = (next: number) => {
-    if (next === 0 || next === count - 1) {
+  const showAdjacentTitle = (next: number) => {
+    const arrowWillDisappear = next === 0 || next === count - 1
+    if (arrowWillDisappear) {
       dots.current?.querySelectorAll('button')[next]?.focus({ preventScroll: true })
     }
     setIndex(next)
@@ -88,7 +89,7 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
   if (!current) {
     return null
   }
-  const summary = showcase(current)?.copy ?? current.overview
+  const summary = getCuratedFeature(current)?.copy ?? current.overview
   return (
     <section
       className={styles.hero}
@@ -121,7 +122,7 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
               className={styles.previous}
               icon={ChevronLeft}
               aria-label="Previous title"
-              onClick={() => step(index - 1)}
+              onClick={() => showAdjacentTitle(index - 1)}
             />
           )}
           {index < count - 1 && (
@@ -129,7 +130,7 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
               className={styles.next}
               icon={ChevronRight}
               aria-label="Next title"
-              onClick={() => step(index + 1)}
+              onClick={() => showAdjacentTitle(index + 1)}
             />
           )}
           <IconButton
@@ -139,7 +140,7 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
             aria-label={paused ? 'Resume rotation' : 'Pause rotation'}
             onClick={() => {
               setFocused(false)
-              onPause(!paused)
+              onPausedChange(!paused)
             }}
           />
           <div className={styles.dots} ref={dots}>
