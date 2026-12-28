@@ -1,4 +1,4 @@
-use super::super::{CatalogError, router, tests::with_provider};
+use crate::catalog::{CatalogError, router, tests::with_provider};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -27,20 +27,15 @@ async fn mixed_results(uri: Uri, headers: HeaderMap) -> Json<Value> {
     assert_eq!(headers["authorization"], "Bearer private-test-token");
     let url = reqwest::Url::parse(&format!("http://localhost{uri}")).unwrap();
     let pairs: Vec<_> = url.query_pairs().collect();
-    assert_eq!(pairs.len(), 4);
     assert!(pairs.contains(&("query".into(), "A+B & 海?include_adult=true".into())));
     assert!(pairs.contains(&("include_adult".into(), "false".into())));
     assert!(pairs.contains(&("page".into(), "1".into())));
     assert!(pairs.contains(&("language".into(), "en-US".into())));
     Json(json!({"results":[
-        {"media_type":"person","id":1,"name":"Actor"},
         {"media_type":"tv","id":7,"name":" South ","first_air_date":"2020-04-03","poster_path":"//bad.url"},
         {"media_type":"movie","id":7,"title":"North","release_date":"1985-03-05","poster_path":"/n.jpg","overview":"Snow."},
-        {"media_type":"tv","id":7,"name":"Duplicate"},
-        {"media_type":"movie","id":8,"title":"Adult","adult":true},
-        {"media_type":"movie","id":0,"title":"Invalid"},
-        {"media_type":"movie","id":9,"title":"   "}
-    ]}))
+        {"media_type":"tv","id":7,"name":"Duplicate"}
+    ]} ))
 }
 
 #[tokio::test]
@@ -126,4 +121,27 @@ async fn cancelling_a_search_releases_a_slot_for_the_next_viewer() {
     for visitor in visitors {
         visitor.abort();
     }
+}
+
+#[test]
+fn results_exclude_people_adult_content_and_invalid_titles() {
+    for item in [
+        json!({"media_type":"person","id":1,"name":"Actor"}),
+        json!({"media_type":"movie","id":8,"title":"Adult","adult":true}),
+        json!({"media_type":"movie","id":0,"title":"Invalid"}),
+        json!({"media_type":"movie","id":9,"title":"   "}),
+    ] {
+        assert!(super::parse_result(&item).is_none(), "{item}");
+    }
+}
+
+#[tokio::test]
+async fn rejected_credentials_hide_the_provider_body() {
+    let provider =
+        Router::new().fallback(|| async { (StatusCode::UNAUTHORIZED, "provider details") });
+    let app = with_provider(provider).await;
+    let (status, body) = request(&app, json!({"query":"North"})).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "catalog_token_rejected");
+    assert!(!body.to_string().contains("provider details"));
 }

@@ -32,7 +32,8 @@ struct SearchResults {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SearchTitle {
-    kind: TitleType,
+    #[serde(rename = "kind")]
+    title_type: TitleType,
     tmdb_id: u32,
     title: String,
     year: Option<u16>,
@@ -59,16 +60,23 @@ fn invalid_query() -> Response {
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }
 
-async fn handle(catalog: CatalogState, raw: &str) -> Response {
+fn parse_query(raw: &str) -> Option<&str> {
     let query = raw.trim();
-    if raw.chars().any(char::is_control) || !(1..=100).contains(&query.chars().count()) {
-        return invalid_query();
+    if raw.chars().any(char::is_control) {
+        return None;
     }
+    (1..=100).contains(&query.chars().count()).then_some(query)
+}
+
+async fn handle(catalog: CatalogState, raw: &str) -> Response {
+    let Some(query) = parse_query(raw) else {
+        return invalid_query();
+    };
     let catalog = match catalog {
         Ok(catalog) => catalog,
         Err(error) => return error.into_response(),
     };
-    let Ok(_permit) = catalog.searches.try_acquire() else {
+    let Ok(_permit) = catalog.search_slots.try_acquire() else {
         tracing::warn!("search capacity reached");
         return CatalogError::Unavailable.into_response();
     };
@@ -96,18 +104,18 @@ async fn search_titles(catalog: &Catalog, query: &str) -> Result<SearchResults, 
     let mut seen = std::collections::HashSet::new();
     let titles = results
         .iter()
-        .filter_map(search_title)
-        .filter(|item| seen.insert((item.kind, item.tmdb_id)))
+        .filter_map(parse_result)
+        .filter(|item| seen.insert((item.title_type, item.tmdb_id)))
         .take(20)
         .collect();
     Ok(SearchResults { titles })
 }
 
-fn search_title(item: &Value) -> Option<SearchTitle> {
+fn parse_result(item: &Value) -> Option<SearchTitle> {
     if item["adult"] == true {
         return None;
     }
-    let (kind, name, date) = match item["media_type"].as_str()? {
+    let (title_type, name, date) = match item["media_type"].as_str()? {
         "movie" => (TitleType::Movie, "title", "release_date"),
         "tv" => (TitleType::Series, "name", "first_air_date"),
         _ => return None,
@@ -118,7 +126,7 @@ fn search_title(item: &Value) -> Option<SearchTitle> {
         return None;
     }
     Some(SearchTitle {
-        kind,
+        title_type,
         tmdb_id,
         title: title.to_owned(),
         year: item[date].as_str().and_then(year),

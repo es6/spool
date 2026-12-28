@@ -1,3 +1,12 @@
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
 .field {
   display: flex;
   align-items: center;
@@ -11,7 +20,7 @@
   border-color: var(--color-accent);
   color: var(--color-text);
 }
-.field input {
+.input {
   font: inherit;
   font-size: clamp(1.1rem, 2vw, 2rem);
   font-weight: 500;
@@ -23,7 +32,7 @@
   flex: 1;
   min-height: 44px;
 }
-.field input::placeholder {
+.input::placeholder {
   color: #b9b2ae;
 }
 .grid {
@@ -31,7 +40,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.6rem max(12px, 1vw);
 }
-.grid button {
+.titleButton {
   min-width: 0;
   flex-direction: column;
   align-items: stretch;
@@ -59,7 +68,7 @@
   height: 100%;
   object-fit: cover;
 }
-.grid button:hover .poster {
+.titleButton:hover .poster {
   outline: 1px solid #fff9;
 }
 

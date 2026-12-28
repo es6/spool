@@ -1,0 +1,10 @@
+.credits {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem 4.5%;
+  color: #bbb6b1;
+  font:
+    0.8rem/1.5 'DM Sans Variable',
+    sans-serif;
+}
