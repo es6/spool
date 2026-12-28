@@ -4,10 +4,10 @@ import './ui/global.css'
 import { App } from './App'
 import { Home } from './catalog/Home'
 
-const sample = location.pathname === '/umbra'
-document.title = sample ? 'Umbra · Spool' : 'Spool'
+const isSamplePage = location.pathname === '/umbra'
+document.title = isSamplePage ? 'Umbra · Spool' : 'Spool'
 createRoot(document.getElementById('root')!).render(
-  sample ? (
+  isSamplePage ? (
     <App />
   ) : (
     <>
