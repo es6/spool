@@ -2,6 +2,12 @@
 
 Read [the run instructions](README.md) and the relevant sections of [the architecture](ARCHITECTURE.md) and [review guide](CONTRIBUTING.md). Distinguish working features from planned ones.
 
+## Session handoffs
+
+- Check the [roadmap](ROADMAP.md) for scope and the [design guide](DESIGN.md) for UI decisions. Retrieve only the relevant history when a decision is unclear.
+- Keep related work, fixes and cohesive PR stacks together. Recommend a fresh session at major milestones, for independent reviews or when repeated compaction or lost decisions slow the work.
+- At transitions, summarize changes, evidence, open questions and the next task. Launch a new top-level T3 thread with that handoff only when asked. Leave context and compaction settings unchanged.
+
 ## Playback priorities
 
 - Optimize for fast starts and uninterrupted viewing first. Prefer a sustainable quality level over a stream that repeatedly stalls. Keep English captions synchronized to the chosen edition. Report missing or unverified captions honestly.

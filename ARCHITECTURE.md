@@ -4,7 +4,7 @@
 
 **Backend decision.** The [local web preview](README.md) requests a playback plan from an Axum and Tokio service in `apps/server`. Vite serves generated media. Progress stays in browser storage until we implement authenticated profiles and PostgreSQL with SQLx. See [playback checks](experiments/playback-check.mjs), [the progress model](experiments/progress-model.mjs) and [test methodology](RESEARCH.md).
 
-The first milestone is a complete viewing session across two browsers, including synchronized captions and resume.
+See the [milestones and acceptance criteria](ROADMAP.md#milestones).
 
 ## Why this stack
 
@@ -42,6 +42,8 @@ Revisit Redux Toolkit if independent screens need to coordinate frequent client-
 
 **Shared UI.** The title, playback details and retry screens use the same button and heading components. CSS custom properties define shared colors, typography, focus treatment and control sizes. Keep layout and artwork in the screen’s CSS Module. Choose the heading level for the document outline and its appearance separately. Ordinary buttons default to `type="button"`. The close control explicitly submits the native dialog form so the browser can restore focus to its opener.
 
+See [component responsibilities](DESIGN.md#components) and [next engineering work](ROADMAP.md#next-engineering-work). Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. Build the slider with the custom player controls milestone.
+
 **Startup timing.** Play and Retry start the clock before lookup and source fallback. A video frame callback supplies the first playing frame's presentation timestamp. A later frame must advance in media time to confirm it. Skip still frames while paused or seeking to the requested position. A manual seek, pause, tab visibility change or completion before confirmation makes the timing unavailable. A failure after a confirmed start belongs to interruption tracking.
 
 Keep only the latest attempt in memory. Back marks a pending attempt abandoned and removes the startup row from the dialog. No timing data leaves the browser. These local observations cannot establish a service-wide success rate.
@@ -51,8 +53,6 @@ Keep only the latest attempt in memory. Back marks a pending attempt abandoned a
 **Interrupted playback.** Let the browser handle ordinary waits. After playback advances, a network error on the video can trigger one automatic retry of the selected source. Keep the original startup measurement, close any open wait and resume at the interrupted position or pending seek target. Give playback five seconds to advance. If recovery fails, show the interruption screen. Back cancels recovery.
 
 Each retry consumes one of two slots for five minutes of elapsed time, even if it succeeds. Pausing lets time pass. Seeking changes only the media position. Starting again from the title resets the budget. The video element reports a network error without a reliable HTTP status, so even a permanent failure may cost one retry.
-
-**Next frontend steps.** Verify the edition, media timeline and English cue timing before switching sources automatically. The preview currently supplies one playable source and a deliberately broken first choice. Keep custom transport controls for a separate accessibility and design review.
 
 ### Backend and repository are separate decisions
 
@@ -168,14 +168,7 @@ These are observed results from the experiment. Even two successful samples say 
 
 **Temporary storage only.** Use an application-owned working directory outside synced folders. Set a byte limit and minimum free space for each deployment. Track reservations before writing, enforce actual byte limits, stop admission on pressure and clean up on completion, cancellation, expiry and restart. Never evict active jobs or touch unrelated files. Keep logs, backups, settings and caption evidence separate. Increase the budget only if measured rebuffering or startup improves.
 
-**Interface.** Use familiar streaming interactions and original branding. Prioritize a responsive home page, predictable Back behavior, keyboard and remote focus, reduced motion, touch targets, clear loading and error states, persistent controls for captions and audio, and a countdown with Cancel before the next episode. No autoplaying audio, focus traps or unexpected new tabs. For 1.0 use Continue Watching, My List and a simple “More like this” row based on shared genres and exclusions for completed titles. Leave advanced personalization, shared social features and watch parties for later.
-
-| Stage | Exit evidence |
-|---|---|
-| 1 · One complete viewing session | An invited user opens a test title, plays with synchronized English, seeks, closes and resumes on a second browser. Another profile cannot read their progress. A broken first option is skipped. No permanent video remains |
-| 2 · One real authorized provider | Compare direct and converted playback on the same edition. Show honest missing-caption states, handle an expired URL and survive an outage without losing progress. Test actual household bandwidth and GPU contention during gaming |
-| 3 · Family pilot | Check the least capable living-room device, phone and desktop. Verify cold boot, revoke access, prove cache cleanup and restore account data. Confirm a failed play can be traced by support ID without recording secrets |
-| After 1.0 | Consider extra providers, native integrations, a richer dashboard or recommendations using measured gaps |
+The [design guide](DESIGN.md) covers interface behavior. The [roadmap](ROADMAP.md) tracks delivery stages, cast on pause and open decisions.
 
 **Tooling readiness.** The Windows preview was tested with Rust 1.100.1, the Visual Studio 2022 linker and Node 24. Both applications have lockfiles. See the [run instructions](README.md). PostgreSQL setup is a separate step.
 

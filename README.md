@@ -44,10 +44,12 @@ The preview saves one timestamp in this browser. It keeps the original bookmark 
 
 ## Brand assets
 
-Use [Leader](apps/web/public/brand/leader.svg) in the desktop header, [Hub](apps/web/public/brand/hub.svg) for compact headers and [Print](apps/web/public/brand/print.svg) at larger sizes where the film perforations are visible.
+[Logo usage and typography](DESIGN.md#typography) · [Brand assets](apps/web/public/brand)
 
 ## Project notes
 
-- [Architecture and next milestones](ARCHITECTURE.md)
+- [Product](PRODUCT.md) and [design guide](DESIGN.md)
+- [Current status and milestones](ROADMAP.md)
+- [Architecture](ARCHITECTURE.md)
 - [Review and testing guide](CONTRIBUTING.md)
 - [Playback experiments and trial template](RESEARCH.md)
