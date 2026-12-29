@@ -10,6 +10,8 @@ web
 
 Spool is an invite-only service for family and friends. Viewers may arrive with a specific movie in mind, browse for a series together or return days later to finish an episode.
 
+For the pilot, plan for 10–15 accounts and 3–4 simultaneous viewers. Each person signs in to Spool in a browser. The operator manages provider subscriptions and credentials. Viewers need no provider setup or companion app.
+
 ## Product Purpose
 
 Help viewers find something to watch, start it quickly and pick up where they left off. A successful session keeps the viewer in the right edition, at the intended position, with captions in sync.
@@ -25,6 +27,7 @@ The unauthenticated preview runs on loopback. The [roadmap](ROADMAP.md#current-s
 ## Capabilities and Constraints
 
 - A catalog result identifies a title. Playback availability depends on a compatible source, and a selected source can still fail before playback advances.
+- The library remembers editions, verification evidence and progress. Recheck availability on demand. If a matching copy needs retrieval, offer **Prepare** and let the viewer leave and return to **Preparing**, **Ready** or **Failed**. Never start retrieval just because someone browsed a title.
 - Keep personal preferences independent of provider ratings and viewing progress.
 - **Privacy and storage.** Keep viewing history, credentials and signed URLs out of logs. Bound temporary media storage and avoid retaining video permanently.
 

@@ -42,6 +42,8 @@ The [buffering tests](apps/web/tests/buffering.spec.ts) hold the next byte range
 
 The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
 
+The [playback plan for the MVP](ARCHITECTURE.md#discovery-and-delivery) and [40-case trial](RESEARCH.md#compare-playback-sources) describe future work. No playback subscription is needed to run the preview or its tests.
+
 ## Brand assets
 
 [Logo usage and typography](DESIGN.md#typography) · [Brand assets](apps/web/public/brand)
