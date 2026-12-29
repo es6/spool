@@ -1,4 +1,4 @@
-use super::router;
+use super::{parse_rating, router};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -14,7 +14,7 @@ use std::sync::{
 use tokio::{
     net::TcpListener,
     sync::Notify,
-    time::{Duration, timeout},
+    time::{self, Duration, timeout},
 };
 use tower::ServiceExt;
 
@@ -37,6 +37,24 @@ async fn request(app: &Router, path: &str) -> (StatusCode, Value) {
     (status, body)
 }
 
+async fn assert_movie_cache_lifetime(
+    api: &Router,
+    calls: &AtomicUsize,
+    expected: (StatusCode, Value),
+    lifetime: Duration,
+) {
+    let second = Duration::from_secs(1);
+    time::pause();
+    time::advance(lifetime - second).await;
+    assert_eq!(request(api, MOVIE).await, expected);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+
+    time::advance(second).await;
+    time::resume();
+    assert_eq!(request(api, MOVIE).await, expected);
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+}
+
 #[tokio::test]
 async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
     let calls = Arc::new(AtomicUsize::new(0));
@@ -57,8 +75,6 @@ async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
     let api = with_provider(Router::new().route("/tmdb/movie/693134/", get(movie))).await;
     let (first, second) = tokio::join!(request(&api, MOVIE), request(&api, MOVIE));
     assert_eq!(first, second);
-    assert_eq!(request(&api, MOVIE).await, first);
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
     assert_eq!(first.0, StatusCode::OK);
     assert_eq!(
         first.1,
@@ -69,6 +85,7 @@ async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
             "rottenTomatoes":{"value":92.0,"votes":13}
         })
     );
+    assert_movie_cache_lifetime(&api, &calls, first, Duration::from_secs(6 * 3600)).await;
 }
 
 #[tokio::test]
@@ -100,27 +117,41 @@ async fn closing_details_does_not_restart_a_shared_refresh() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
-#[tokio::test]
-async fn an_invalid_scale_cannot_hide_a_valid_zero_percent_critics_score() {
-    for (case, value) in [("above scale", 8.8), ("inconsistent score", 4.4)] {
-        let show = move || async move {
-            Json(json!({
-                "type":"show","ids":{"tmdb":95396},
-                "ratings":[
-                    {"source":"letterboxd","value":value,"score":value * 10.0,"votes":8},
-                    {"source":"imdb","value":null,"votes":null},
-                    {"source":"tomatoes","value":0,"score":0,"votes":10}
-                ]
-            }))
-        };
-        let api = with_provider(Router::new().route("/tmdb/show/95396/", get(show))).await;
-        let (status, body) = request(&api, SERIES).await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["kind"], "series");
-        assert_eq!(body["letterboxd"], Value::Null, "{case}");
-        assert_eq!(body["imdb"], Value::Null);
-        assert_eq!(body["rottenTomatoes"]["value"].as_f64(), Some(0.0));
+#[test]
+fn letterboxd_checks_the_native_scale_normalized_score_and_votes_independently() {
+    for (case, value, score, votes, valid) in [
+        ("below minimum", 0.4, 8.0, 8, false),
+        ("above maximum", 5.01, 100.0, 8, false),
+        ("score above 100", 5.0, 100.5, 8, false),
+        ("outside tolerance", 4.4, 86.99, 8, false),
+        ("rounding tolerance", 4.4, 87.0, 8, true),
+        ("no votes", 4.4, 88.0, 0, false),
+    ] {
+        let item = json!({"source":"letterboxd","value":value,"score":score,"votes":votes});
+        let rating = parse_rating(&[item], "letterboxd", 0.5..=5.0);
+        assert_eq!(rating.is_some(), valid, "{case}");
     }
+}
+
+#[tokio::test]
+async fn an_invalid_rating_cannot_hide_a_valid_zero_percent_critics_score() {
+    let show = || async {
+        Json(json!({
+            "type":"show", "ids":{"tmdb":95396},
+            "ratings":[
+                {"source":"letterboxd","value":4.4,"score":44,"votes":8},
+                {"source":"imdb","value":null,"votes":null},
+                {"source":"tomatoes","value":0,"score":0,"votes":10}
+            ]
+        }))
+    };
+    let api = with_provider(Router::new().route("/tmdb/show/95396/", get(show))).await;
+    let (status, body) = request(&api, SERIES).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["kind"], "series");
+    assert_eq!(body["letterboxd"], Value::Null);
+    assert_eq!(body["imdb"], Value::Null);
+    assert_eq!(body["rottenTomatoes"]["value"].as_f64(), Some(0.0));
 }
 
 #[tokio::test]
@@ -168,7 +199,7 @@ async fn unlisted_and_invalid_titles_spend_no_quota() {
 }
 
 #[tokio::test]
-async fn failures_are_cached_and_redacted() {
+async fn failures_hide_provider_details_and_retry_after_fifteen_minutes() {
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
     let limited = move || async move {
@@ -180,12 +211,11 @@ async fn failures_are_cached_and_redacted() {
     assert_eq!(failure.0, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(failure.1["code"], "ratings_unavailable");
     assert!(!failure.1.to_string().contains("test&key"));
-    assert_eq!(request(&api, MOVIE).await, failure);
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_movie_cache_lifetime(&api, &calls, failure, Duration::from_secs(15 * 60)).await;
 }
 
 #[tokio::test]
-async fn missing_key_disables_only_ratings() {
+async fn missing_key_returns_ratings_unavailable_for_a_featured_movie() {
     let failure = (
         StatusCode::SERVICE_UNAVAILABLE,
         json!({"code":"ratings_unavailable"}),
@@ -198,7 +228,14 @@ async fn missing_key_disables_only_ratings() {
 
 #[tokio::test]
 async fn oversized_valid_json_is_rejected() {
-    let provider=Router::new().fallback(||async{Json(json!({"type":"movie","ids":{"tmdb":693134},"ratings": [], "padding":"x".repeat(512*1024)}))});
+    let provider = Router::new().fallback(|| async {
+        Json(json!({
+            "type": "movie",
+            "ids": {"tmdb": 693134},
+            "ratings": [],
+            "padding": "x".repeat(512 * 1024)
+        }))
+    });
     let api = with_provider(provider).await;
     assert_eq!(
         request(&api, MOVIE).await.0,
