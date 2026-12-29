@@ -3,7 +3,7 @@ import { Button } from '../ui/Button'
 import { useFeatured } from './featured'
 import { titleKey, type Title, type TitleType } from './title'
 import { FeaturedCatalog } from './FeaturedCatalog'
-import { CatalogSearch } from './Search'
+import { CatalogSearch } from './CatalogSearch'
 import { Search } from 'lucide-react'
 import { TitleDetails } from './TitleDetails'
 import { useTitleDetails } from './useTitleDetails'
@@ -23,13 +23,13 @@ const filters: Filter[] = [
 export const Home = () => {
   const { state, retry } = useFeatured()
   const [filter, setFilter] = useState(home)
-  const [searching, setSearching] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const searchButton = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
   const featured = state.status === 'ready' ? state.data.titles : []
   const { details, selectTitle, openSearchResult } = useTitleDetails(featured)
   const cancelSearch = () => {
-    setSearching(false)
+    setSearchOpen(false)
     searchButton.current?.focus()
   }
   const canRequestRatings = (title: Title) => {
@@ -55,9 +55,9 @@ export const Home = () => {
             <Button
               className={styles.filter}
               key={option.id}
-              aria-pressed={!searching && filter.id === option.id}
+              aria-pressed={!searchOpen && filter.id === option.id}
               onClick={() => {
-                setSearching(false)
+                setSearchOpen(false)
                 setFilter(option)
               }}
             >
@@ -70,22 +70,22 @@ export const Home = () => {
           <Button
             className={styles.searchButton}
             ref={searchButton}
-            aria-label={searching ? 'Cancel search' : 'Search'}
-            onClick={() => setSearching(!searching)}
+            aria-label={searchOpen ? 'Cancel search' : 'Search'}
+            onClick={() => setSearchOpen(!searchOpen)}
           >
-            {searching ? 'Cancel' : <Search size={21} aria-hidden />}
+            {searchOpen ? 'Cancel' : <Search size={21} aria-hidden />}
           </Button>
           <a href="/umbra">Play sample</a>
         </div>
       </header>
-      {searching && (
+      {searchOpen && (
         <CatalogSearch featured={featured} onDetails={openSearchResult} onCancel={cancelSearch} />
       )}
-      <div hidden={searching}>
+      <div hidden={searchOpen}>
         <FeaturedCatalog
           state={state}
           filter={filter}
-          suspended={searching || !!details}
+          suspended={searchOpen || !!details}
           onDetails={selectTitle}
           onRetry={() => {
             main.current?.focus()

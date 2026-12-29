@@ -60,7 +60,13 @@ export const FeaturedCatalog = (props: FeaturedCatalogProps) => {
     (title) => filter.id === 'home' || title.titleType === filter.id,
   )
   if (titles.length === 0) {
-    return <p role="status">No featured titles available.</p>
+    return (
+      <p role="status">
+        {state.data.partial
+          ? 'Some titles are unavailable. Try this filter again later.'
+          : 'No featured titles available.'}
+      </p>
+    )
   }
   return (
     <>
