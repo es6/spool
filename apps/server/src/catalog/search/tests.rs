@@ -58,6 +58,7 @@ async fn invalid_queries_are_rejected_before_looking_for_a_token() {
     let app = router(Err(CatalogError::Unconfigured));
     for body in [
         json!({}),
+        json!({"query":"North","page":2}),
         json!({"query":"  "}),
         json!({"query":"one\ntwo"}),
         json!({"query":"海".repeat(101)}),
@@ -129,6 +130,7 @@ fn results_exclude_people_adult_content_and_invalid_titles() {
         json!({"media_type":"person","id":1,"name":"Actor"}),
         json!({"media_type":"movie","id":8,"title":"Adult","adult":true}),
         json!({"media_type":"movie","id":0,"title":"Invalid"}),
+        json!({"media_type":"movie","id":5_000_000_000_u64,"title":"Oversized ID"}),
         json!({"media_type":"movie","id":9,"title":"   "}),
     ] {
         assert!(super::parse_result(&item).is_none(), "{item}");
