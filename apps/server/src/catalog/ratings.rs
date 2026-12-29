@@ -192,7 +192,6 @@ fn parse_rating(items: &[Value], source: &str, scale: RangeInclusive<f64>) -> Op
         return None;
     }
     // MDBList's score stays on a 100-point scale even when endpoints disagree on value.
-    // Compute the multiplier first so 4.4 out of 5 maps to exactly 88 at the tolerance boundary.
     let expected_score = value * (100.0 / scale.end());
     if !scale.contains(&value)
         || !(0.0..=100.0).contains(&score)
