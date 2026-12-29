@@ -45,6 +45,25 @@ test('a rapid edit sends only the final trimmed phrase', async ({ page }) => {
   expect(phrases).toEqual(['North Sea'])
 })
 
+test('the limit counts Unicode characters after trimming', async ({ page }) => {
+  await page.clock.install()
+  const query = '🌙'.repeat(100)
+  const phrases: string[] = []
+  await page.route(endpoint, (route) => {
+    phrases.push(route.request().postDataJSON().query)
+    return route.fulfill({ json: { titles: [] } })
+  })
+  const input = await openSearch(page)
+  await input.fill(query + 'x')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('status')).toContainText('100 characters')
+  await page.clock.fastForward(1000)
+  expect(phrases).toEqual([])
+  await input.fill(' ' + query + ' ')
+  await expect(page.getByRole('status')).toContainText('No matches')
+  expect(phrases).toEqual([query])
+})
+
 test('a second search replaces completed results', async ({ page }) => {
   await page.route(endpoint, (route) => {
     const title = route.request().postDataJSON().query
@@ -59,7 +78,9 @@ test('a second search replaces completed results', async ({ page }) => {
   await expect(east).toHaveCount(0)
 })
 
-test('Cancel restores the selected movie', async ({ page }) => {
+test('Search suspends rotation and Cancel restores the selected movie', async ({ page }) => {
+  await page.clock.install()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const second = { ...featured, tmdbId: 8, title: 'South' }
   await page.route('**/api/catalog/featured', (route) =>
     route.fulfill({ json: { titles: [featured, second], partial: false } }),
@@ -70,9 +91,12 @@ test('Cancel restores the selected movie', async ({ page }) => {
   await page.getByRole('button', { name: 'Next title' }).click()
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('button', { name: /North Movie/ })).toBeVisible()
+  await page.clock.fastForward(8100)
   await page.getByRole('button', { name: 'Cancel search' }).click()
   await expect(movies).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('South')
+  await page.clock.fastForward(8100)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('North')
 })
 
 const searchNorth = async (page: Page) => {
@@ -86,7 +110,19 @@ const searchNorth = async (page: Page) => {
 
 test('movie and series results fit narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
-  await searchNorth(page)
+  const longTitle = { ...movie, title: 'North'.repeat(15), posterPath: '/north.jpg' }
+  await page.route('**/north.jpg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"/>',
+    }),
+  )
+  await page.route(endpoint, (route) => route.fulfill({ json: { titles: [longTitle, series] } }))
+  const input = await openSearch(page)
+  await input.fill('North')
+  const result = page.getByRole('button', { name: /North Movie/ })
+  await expect(result.locator('img')).toHaveJSProperty('naturalWidth', 342)
+  expect(await result.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
 })
 
@@ -115,6 +151,37 @@ test('two quick Escape presses close details and search in order', async ({ page
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused()
   await expect(input).toHaveCount(0)
+})
+
+test('an immediate selection survives the previous dialog closing', async ({ page }) => {
+  await searchNorth(page)
+  const film = page.getByRole('button', { name: /North Movie/ })
+  const show = page.getByRole('button', { name: /North Series/ })
+  const dialog = page.getByRole('dialog')
+  await film.click()
+  await expect(dialog).toContainText(movie.overview)
+  for (const [result, overview] of [
+    [film, movie.overview],
+    [show, series.overview],
+  ] as const) {
+    await result.evaluate(async (button: HTMLButtonElement) => {
+      const previous = document.querySelector<HTMLDialogElement>('dialog[open]')!
+      const closed = new Promise((resolve) =>
+        previous.addEventListener('close', resolve, { once: true }),
+      )
+      previous.requestClose()
+      // Flush the dismissal, then select again before the browser delivers the queued close event.
+      await Promise.resolve()
+      button.focus()
+      button.click()
+      await closed
+    })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText(overview)
+  }
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(show).toBeFocused()
+  await expect(page.locator('dialog')).toHaveCount(0)
 })
 
 test('ratings eligibility uses both title type and ID', async ({ page }) => {

@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImageOff, Search } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { Heading } from '../ui/Heading'
 import { getArtworkUrl } from './artwork'
 import { titleKey, type Title } from './title'
 import { normalizeQuery, useTitleSearch } from './titleSearch'
-import styles from './Search.module.css'
+import styles from './CatalogSearch.module.css'
 
-interface PosterProps {
+const maxQueryLength = 100
+
+interface SearchPosterProps {
   path: string | null
 }
 
-const Poster = ({ path }: PosterProps) => {
+const SearchPoster = ({ path }: SearchPosterProps) => {
   const [failed, setFailed] = useState(false)
   return (
     <span className={styles.poster}>
@@ -26,16 +29,17 @@ const Poster = ({ path }: PosterProps) => {
 interface GridTitle extends Title {
   year?: number | null
 }
-interface GridProps {
+
+interface TitleGridProps {
   titles: GridTitle[]
   onDetails: (title: Title) => void
 }
 
-const TitleGrid = ({ titles, onDetails }: GridProps) => (
+const TitleGrid = ({ titles, onDetails }: TitleGridProps) => (
   <div className={styles.grid}>
     {titles.map((title) => (
       <Button className={styles.titleButton} key={titleKey(title)} onClick={() => onDetails(title)}>
-        <Poster path={title.posterPath} />
+        <SearchPoster path={title.posterPath} />
         <span>{title.title}</span>
         <small className={styles.metadata}>
           {title.titleType === 'movie' ? 'Movie' : 'Series'}
@@ -46,7 +50,7 @@ const TitleGrid = ({ titles, onDetails }: GridProps) => (
   </div>
 )
 
-interface ResultsProps {
+interface SearchResultsProps {
   query: string
   onDetails: (title: Title) => void
   focusInput: () => void
@@ -59,33 +63,35 @@ const resultMessage = (count: number) => {
   return count === 1 ? '1 result' : count + ' results'
 }
 
-const Results = ({ query, onDetails, focusInput }: ResultsProps) => {
+const SearchResults = ({ query, onDetails, focusInput }: SearchResultsProps) => {
   const { state, retry } = useTitleSearch(query)
-  const hasResults = state.status === 'ready' && state.titles.length > 0
+  if (state.status === 'error') {
+    if (state.setupRequired) {
+      return <p role="alert">The catalog needs attention from your host.</p>
+    }
+    const retrySearch = () => {
+      focusInput()
+      retry()
+    }
+    return (
+      <div role="alert">
+        <p>Search is unavailable. Try again in a moment.</p>
+        <Button variant="secondary" onClick={retrySearch}>
+          Retry
+        </Button>
+      </div>
+    )
+  }
+  if (state.status === 'loading') {
+    return <p role="status">Searching…</p>
+  }
+  const hasResults = state.titles.length > 0
   return (
     <>
       <p role="status" className={hasResults ? styles.visuallyHidden : undefined}>
-        {state.status === 'loading' && 'Searching…'}
-        {state.status === 'ready' && resultMessage(state.titles.length)}
+        {resultMessage(state.titles.length)}
       </p>
       {hasResults && <TitleGrid titles={state.titles} onDetails={onDetails} />}
-      {state.status === 'error' && state.setupRequired && (
-        <p role="alert">The catalog needs attention from your host.</p>
-      )}
-      {state.status === 'error' && !state.setupRequired && (
-        <div role="alert">
-          <p>Search is unavailable. Try again in a moment.</p>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              focusInput()
-              retry()
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      )}
     </>
   )
 }
@@ -100,6 +106,7 @@ export const CatalogSearch = ({ featured, onDetails, onCancel }: CatalogSearchPr
   const [phrase, setPhrase] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const query = normalizeQuery(phrase)
+  const tooLong = [...query].length > maxQueryLength
   const showFeatured = query === '' && featured.length > 0
 
   useEffect(() => {
@@ -107,7 +114,6 @@ export const CatalogSearch = ({ featured, onDetails, onCancel }: CatalogSearchPr
       if (event.key !== 'Escape' || event.repeat || event.isComposing) {
         return
       }
-      // The browser clears open before it delivers the dialog's close event.
       if (document.querySelector('dialog[open]')) {
         return
       }
@@ -131,20 +137,28 @@ export const CatalogSearch = ({ featured, onDetails, onCancel }: CatalogSearchPr
           placeholder="Search movies and series"
           autoFocus
           autoComplete="off"
-          maxLength={100}
+          aria-invalid={tooLong}
+          aria-describedby={tooLong ? 'search-limit' : undefined}
           value={phrase}
           onChange={(event) => setPhrase(event.target.value)}
         />
       </div>
+      {tooLong && (
+        <p id="search-limit" role="status">
+          Enter a title of {maxQueryLength} characters or fewer.
+        </p>
+      )}
       {showFeatured && (
         <>
-          <h2>Featured titles</h2>
+          <Heading as="h2" variant="section">
+            Featured titles
+          </Heading>
           <TitleGrid titles={featured} onDetails={onDetails} />
         </>
       )}
       {/* Each phrase owns its results and cancels the previous request on unmount. */}
-      {query && (
-        <Results
+      {query && !tooLong && (
+        <SearchResults
           key={query}
           query={query}
           onDetails={onDetails}

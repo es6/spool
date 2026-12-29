@@ -1,6 +1,8 @@
 .home {
   --edge: 4.5vw;
   --surface: #191717;
+  --poster-background: #302b2b;
+  --poster-radius: 0.6rem;
   position: relative;
   isolation: isolate;
   min-height: 100svh;
@@ -55,8 +57,8 @@
 }
 .poster {
   aspect-ratio: 2/3;
-  background: #302b2b;
-  border-radius: 0.6rem;
+  background: var(--poster-background);
+  border-radius: var(--poster-radius);
   overflow: hidden;
 }
 .poster img {
