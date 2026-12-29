@@ -1,20 +1,53 @@
 # Playback experiments
 
-These notes cover controlled tests and possible future integrations. See the [preview](README.md) for working features and the [architecture](ARCHITECTURE.md) for current plans.
+Only the generated sample plays in the [preview](README.md). The [MVP design](ARCHITECTURE.md#discovery-and-delivery) is planned. No discovery add-on or delivery provider has been benchmarked in Spool. The [desktop measurements](#internet-throughput) are synthetic network checks.
 
 ## Compare playback sources
 
-Use **30 specific, permitted titles or episodes** with known identities. Include 6 current, 6 older or less common, 6 episodic including a special, 4 international, 4 with multiple edits and 4 difficult HDR or subtitle cases. Use a verified local copy for controls where available. Test each source alone, then the combined result, using the same downstream service, settings and client. Repeat at different times across three days. Distinguish a cold query from a repeat. Rotate the order because playing a candidate can change its cache status.
+Freeze **40 permitted test cases** before searching. Use 8 recent movies, 6 older mainstream movies, 6 obscure or independent movies, 8 episodes including specials, 4 international titles, 4 multiple-cut cases and 4 difficult HDR or subtitle cases. Assign one primary category per case. Record the expected identity, cut, audio, runtime and reference English cues privately. Include remakes, alternate titles, non-English names, season packs and ambiguous episode numbering.
 
-A pass requires the right edition or episode, acceptable picture and audio, first frame, two successful seeks, and accurate full English captions. Record failures even when no candidate appears. Compare the share of passing cases, 95th-percentile successful start time, failures by stage and titles passed **only** by the added source. A source delivering 100 duplicates and zero new passes may be expendable unless it demonstrates independent recovery during an outage. A few dozen tests help select components but cannot establish a 99.9% guarantee.
+### Where does a title disappear?
+
+1. **Catalog.** Once [catalog search](ROADMAP.md#current-status) is available, search by the names a viewer would use. Record whether the right movie or series appears on the first page. Check episode and special mapping separately. Continue the remaining tests with the known identity even after a search miss.
+2. **File discovery.** Run Comet alone, MediaFusion alone and both through AIOStreams with the same time budget and filters. Record versions, hosts and enabled upstreams. [Comet](https://github.com/g0ldyy/comet/blob/main/.env-sample) can query MediaFusion, and [MediaFusion](https://github.com/mhdzumair/MediaFusion) can use overlapping indexes. Disable cross-querying for isolated runs where possible. Document any shared dependencies. Compare raw, deduplicated and eligible results, including candidates discarded by filters. Count wrong episodes and cuts separately.
+3. **Delivery.** Give both providers the same candidate set. Check initial cache status before any retrieval. Keep unknown, uncached, expired, unavailable and rate-limited results distinct. Time explicit Prepare separately from immediate starts. Test slow, failed and stalled requests.
+4. **Viewing.** A full pass requires the right edition, advancing playback, acceptable picture and program audio, two successful seeks and accurate full English cues. Record playable video without verified English separately. Re-run the complete viewer journey from search so failures bypassed in isolated tests count against end-to-end coverage.
+
+Repeat morning and evening over three days. Keep client, network and downstream provider fixed when comparing discovery. Rotate order, separate cold and warm runs and retain the original cache observations. Test each add-on timing out, both losing a common upstream and AIOStreams itself being unavailable. An empty result, rejected match and lookup failure need different diagnoses.
+
+### How to decide
+
+- For each of the 40 cases record whether Comet alone, MediaFusion alone, both or neither found the right edition. Repeat for actual playback. If either found it but the combined search lost it, inspect mapping, timeouts, deduplication and filters first. If both found it and neither provider can serve it, investigate delivery. Add a discovery source only for a reproducible gap or independent outage recovery.
+- Report coverage out of 40 for each matched run and client, broken down by category. Show which cases pass consistently across repeats. Track repeated attempts separately so one frequently tested title cannot inflate coverage.
+- For each device and route report median and p95 Play-to-first-frame time confirmed by advancement, failed starts, successful seeks and resumes, preparation time and failures by stage. After startup measure uninterrupted sessions, involuntary wait count, total and longest wait, and recovery success. Exclude intentional pauses and seeks.
+- **Proposed pilot thresholds.** Aim for 36/40 immediately playable and 38/40 after explicit preparation with verified English. Reconsider the TorBox default if Real-Debrid delivers at least three more immediate full passes on the same 40 without worse startup, caption sync or continuity. Keep both only for measured incremental coverage or resilience. These are decision aids. This sample cannot establish the [reliability targets](ARCHITECTURE.md#playback-reliability-targets).
+
+### Recording paired results
 
 Copy [TRIALS.example.csv](TRIALS.example.csv) to the ignored `TRIALS.csv` in the project root. Give each source the same case alias, run number and client for a paired comparison. Keep titles, account details, manifests and signed links out of the file.
 
 - Use `pass` or `fail` for each attempted trial and leave untested rows blank. Record startup seconds and a short failure stage when applicable.
 - Run `node score.mjs` from the project root. It reads `TRIALS.csv` when present and otherwise uses the empty example. The first source is the baseline. To select a different file and baseline, run `node score.mjs path/to/trials.csv candidate`.
-- The [scorer](score.mjs) counts a gain when the candidate passes and the baseline fails. A loss means the reverse. It computes the 95th percentile from timed successes only.
+- The [scorer](score.mjs) counts a gain when the candidate passes and the baseline fails. A loss means the reverse. It computes the 95th percentile from timed successes only. Score one comparison at a time. Use separate run labels for cold, warm and prepared cases. The scorer counts attempts. Summarize distinct titles, median times and interruption data separately.
+
+## Provider trial notes
+
+Documentation checked 29 December 2026. Recheck pricing and limits at purchase. Wait until the [first remote test](ROADMAP.md#playback-implementation-order) is ready.
+
+| Option | Evidence and budget | What to test |
+|---|---|---|
+| [TorBox Essential](https://torbox.app/pricing) | $3/month or $33/year. [Cached items](https://support.torbox.app/en/articles/9836418-account-restrictions) do not consume its three active retrieval slots. [Cache checks](https://api-docs.torbox.app/operations/get_torrent_cached_availability_batch) can be stale. | Verify [cached-only behavior](https://api-docs.torbox.app/operations/create_torrent) without queueing on a miss. Check four simultaneous starts, same-file sessions, uncached queues and the 200 GB per-download limit. |
+| [Real-Debrid](https://api.real-debrid.com/) | [Reported prices](https://koditips.com/real-debrid/) of €4/30 days or €16/180 days. Two longer purchases cover 360 days before any loyalty credit. Checkout unverified. | Verify a lookup can distinguish a hit from an unknown without starting retrieval. Inspect HLS and DASH outputs for synchronized qualities, browser access, startup delay, conversion concurrency and actual switching. |
+
+Allow $3 plus €4 for an overlapping trial month. Keeping both would cost roughly $33 plus €32 for about a year before fees, based on the longer plans. No subscriptions or hosting purchases are assumed.
+
+- **Usage.** Track actual transfer volume, API throttling and token rotation. [TorBox's usage policy](https://support.torbox.app/en/articles/10336778-the-torbox-abuse-system) lists 10 TB/month as the Essential threshold floor with rolling checks. Include outgoing streams and uncached retrieval. Four viewers at 12 Mbps for four hours daily would consume about 2.59 TB over 30 days in playback alone.
+- **Operational risk.** [TorBox](https://torbox.app/policies/terms) restricts shared capacity and [Real-Debrid](https://real-debrid.com/terms) restricts account and generated-link sharing. A relay does not eliminate suspension risk. Test losing an account without losing sign-in, progress or lists. Assess content rights separately from provider terms.
+- **Compatibility.** A provider's web player does not establish third-party adaptive delivery. The [TorBox v9.3 changelog](https://api-docs.torbox.app/docs/changelog) reported one conversion at a time. Verify current limits and API access before counting on remote conversion. Distinguish a quality menu from [aligned streams](https://datatracker.ietf.org/doc/html/rfc8216#section-6.2.4) that switch during playback.
 
 ## Check English captions
+
+Use the following as reference techniques for controlled media. A local Jellyfin library, imports and subtitle automation are optional experiments outside the MVP.
 
 1. **Inventory at import.** Use [ffprobe](https://ffmpeg.org/ffprobe.html) to read streams, language and disposition flags, duration, codecs and color metadata. Inspect the actual content of unknown tracks. Confirm the audio is the intended program and the English track contains the full feature. Check timecodes and that cues still exist late in the movie.
 2. **Preserve good originals.** Prefer a professionally authored, matching embedded or external track. Keep the original PGS or styled ASS when significant for placement, signs or overlapping speakers. Add a portable UTF-8 English SRT alongside it when possible. Converting ASS to plain text sacrifices styling. Bitmap subtitles require OCR or another text source.
@@ -59,11 +92,23 @@ Aim for **Direct Play** when the client, display, audio chain and connection sup
 
 **Ranking rule.** Check identity, correct edit, usable source, full English and device support first. Among passing files, prefer the best actual source with adequate bandwidth. Compare encode quality, grain, banding, motion, color, sound and dynamic range. A resolution label, file size or bitrate alone cannot establish quality. Avoid making 1440p a required intermediate copy. Do not upscale an older source and label it as new detail. For material only available below the stated floor, choose between excluding it and offering a clearly labeled exception.
 
-**Test the living room first.** Try the platform's native app on Android TV, Infuse on Apple TV if available, and a dedicated Jellyfin desktop client alongside the web player. Check the specific Dolby Vision profile and display output, HDR-to-SDR mapping, subtitles after seeking and surround passthrough. A browser is useful for discovery and diagnostics, but its codecs depend on OS and device. Check Jellyfin's active session and FFmpeg log for the actual playback method and transcode reason. Repeat with subtitles off and on.
+**Browser matrix.** Start with Chrome on the desktop, then test Edge, Firefox, Safari, a phone and the least capable living-room device. Record browser and OS versions, display, audio path and route. Check MP4 and MKV, H.264 and HEVC, AAC and unsupported audio, HDR-to-SDR conversion, captions on and off and surround playback. Compare remux, audio-only conversion and full conversion of the same edition. Report unavailable devices as untested.
 
 ## Internet throughput
 
-Measure sustained upload over Ethernet during peak hours. Set a tentative media budget of 70% of the measured rate and divide by simultaneous remote viewers. This extends [Jellyfin's guidance for slower links](https://jellyfin.org/docs/general/administration/hardware-selection/) as a conservative planning assumption. Leave room for variable bitrate peaks, protocol overhead and other household traffic. Test from the receiving household too. For Direct Play the file bitrate approximates the outgoing bitrate. For a transcode use the **outgoing** rate in the network calculation and the **original** rate for storage.
+**Observed 29 December 2026, around 00:30 Eastern.** Windows desktop, Ryzen 7 9850X3D, RTX 4090, wired 2.5 Gbps Ethernet. Three HTTPS transfer rounds against Cloudflare used six parallel downloads (120 MB total per round) and four parallel uploads (32 MB total per round).
+
+| Round | Download (Mbps) | Upload (Mbps) |
+|---|---:|---:|
+| 1 | 876.9 | 75.4 |
+| 2 | 912.2 | 101.8 |
+| 3 | 1,062.3 | 108.4 |
+
+A separate 20-second synthetic check sent and received four 3 MB transfers every two seconds (48 Mbps in each direction). All ten rounds finished within their deadlines. No provider, viewer device, video decoding or conversion was involved. At 70% of the lowest upload result, a provisional 52.8 Mbps budget fits four 12 Mbps relays on average. Four 40 Mbps originals would need 160 Mbps outbound before overhead.
+
+For direct delivery measure the provider-to-viewer path. For a home relay measure incoming and outgoing rates separately. The desktop receives the original bitrate and sends the output bitrate. A VPS relay would carry that traffic instead. Compare its egress and conversion costs only if measured home limits warrant it.
+
+For home relays, divide 70% of sustained evening upload by the simultaneous remote viewers using the relay. This extends [Jellyfin's guidance for slower links](https://jellyfin.org/docs/general/administration/hardware-selection/) as a planning assumption. Leave room for bitrate peaks, protocol overhead and other household traffic.
 
 | Sustained upload | 70% media budget | Each of 3 remote viewers | Planning implication |
 |---|---:|---:|---|
@@ -73,24 +118,26 @@ Measure sustained upload over Ethernet during peak hours. Set a tentative media 
 | 300 Mbps | 210 Mbps | 70 Mbps | Several high-quality streams are plausible if routes and devices cooperate |
 | 1,000 Mbps | 700 Mbps | 233.3 Mbps | Check home network, destination, disk throughput and conversions next |
 
-Three simultaneous 40 Mbps originals call for about **172 Mbps measured upload** at this budget. Test peak scenes before committing. A 40 Mbps stream uses approximately 18 GB per hour of outbound traffic. If the home connection remains restrictive, compare a faster uplink with hosting an authorized replica elsewhere. Count storage, outbound transfer, backups, privacy and provider restrictions before deciding.
+Three relayed 40 Mbps originals call for about **172 Mbps measured upload** at this budget. Test peak scenes before committing. Each 40 Mbps stream uses approximately 18 GB per hour of outbound traffic.
 
 ## Test operations and recovery
 
-**Monitoring.** [Jellyfin's health endpoint](https://jellyfin.org/docs/general/networking/monitoring/) checks HTTP and database availability. The [deployment guide](https://jellyfin.org/docs/general/installation/advanced/kubernetes/) shows the probe path. It can pass while every movie is missing. Check the expected mount and a sentinel file independently. Use a limited test account and a short rights-cleared sample for periodic playback checks, including a seek and fetching an English cue. Add a second sample that forces conversion. A file read alone cannot verify decoding, subtitle display or audio. Run real-device checks after updates. Alert on disk health, free space, transcode failures, repeated playback errors and missed backups. Allow for migrations during startup to avoid restart loops.
+| Scenario | Expected outcome |
+|---|---|
+| Misleading HTTP 200, truncated media, expired access before startup or wrong audio | Skip unusable options within the startup deadline. Count a start only after playback advances. |
+| Expiry after a long pause or seek, rate limiting or dropped connection after the first frame | Renew access or reconnect within a retry budget. Check advancement at the intended time, same edition, audio and English cues. Count any interruption. Repeat without a backup and with a different cut that must be rejected. |
+| Direct delivery in another household | Test byte ranges, cross-origin access to manifests, segments and captions, concurrent sessions, link reuse and revocation. [TorBox recommends one device per link](https://support.torbox.app/en/articles/15315517-why-are-my-download-links-not-working). Inspect actual expiry and renewal after idle time. Confirm no account secret reaches the browser. |
+| Throughput drops mid-scene | Measure buffer depth, time to first frame, stalls and quality switches on the same edition. Compare progressive playback with aligned adaptive renditions. Verify no shift in dialogue or cues. |
+| Multiple viewers request the same missing edition, close the page or restart the service | One retrieval survives navigation and restart. Each requester can see its state. A timeout becomes Failed. A stale Ready result triggers a fresh check. |
+| Conversion interrupted, disk nearly full or desktop restarted | Release resources, reclaim only owned temporary files, preserve progress and prevent a late result from replacing the active session. Verify account restoration and revocation. |
 
-**Recovery.** Put the server, storage, router and modem or fiber terminal on battery backup with graceful shutdown. Configure automatic power recovery and restart policies. Verify media mounts before starting Jellyfin or running cleanup tasks. [Jellyfin warns](https://jellyfin.org/docs/general/administration/storage/) that some maintenance can remove entries when storage is missing. Keep application data on a local SSD, separate from growing transcode files. Back up deployment definitions, user state, databases, custom metadata, captions, secrets and irreplaceable media to an independent encrypted destination. Use the [supported backup procedure](https://jellyfin.org/docs/general/administration/backup-and-restore/) and verify what is included. Restore the matching pre-upgrade state to roll back a migrated database.
-
-**Higher availability.** Measure the causes of downtime before adding complexity. For long power or ISP outages, consider a second uplink or a separate site with an independently playable, authorized subset of favorites. Test failover and expect to reconcile watch history. Avoid two active servers writing the same Jellyfin database. A single home host still has failure points, even with a UPS and mirrored disks.
+Check periodic playback and a seek with a known short sample. A healthy API can still serve no playable media. Drill cold boot and restore accounts, progress, captions and settings from an independent encrypted backup. Exclude temporary video. If testing Jellyfin separately, verify media mounts before cleanup and follow its [monitoring](https://jellyfin.org/docs/general/networking/monitoring/) and [backup guidance](https://jellyfin.org/docs/general/administration/backup-and-restore/).
 
 ## Rollout and acceptance tests
 
-1. **Inventory before spending.** Measure upload on three evenings, list simultaneous viewers, exact TVs and streaming boxes, audio systems, browsers, available disks, budget and the intended number of hours retained. Set a quality exception policy for older titles.
-2. **Pilot the local path.** Configure private accounts, hardware acceleration and a set of authorized test clips. Test local and remote. Log first frame, seeks, subtitles, resume, HDR appearance and actual transcode reasons. Compare the hardest client with Plex or another player if needed.
-3. **Establish the English workflow.** Deliberately test a forced-only track, a bad offset, an alternate cut, an absent track and a replacement. Each should be rejected or flagged until corrected. Verify the full track on the least capable player.
-4. **Exercise failures.** In a test environment disconnect discovery services and confirm an already-published movie still plays. Simulate an unavailable mount with test media and ensure the system alerts without cleaning the library. Reboot, check automatic recovery, restore a backup separately and test a revoked viewer account.
-5. **Add requests and pilot viewers.** Invite one household. Have them find a title, request a missing episode, start playback, turn on English, seek and report a problem without operator help. Measure how many interventions are needed.
-6. **Compare sources independently.** Only after the baseline works, run the permitted search-source trial. Add a service if it closes measured gaps or improves recovery enough to justify cost, privacy and maintenance. Keep unverified items out of Watch.
-7. **Expand or simplify.** Monitor for a month. If apps work and capacity is ample, stop adding services. If the bottleneck is upload, choose a compatible lighter rendition or better uplink. If hardware conversion is saturated, address the problematic client first, then consider hardware. If the collection is full, expand usable storage and backup capacity together.
+1. **Local controls.** Use generated clips for playback and conversion failures in CI. Test missing, forced-only, offset and drifting captions. Confirm profile isolation, cross-browser resume and redaction of URLs, credentials and viewing history.
+2. **One remote title.** Follow the [implementation order](ROADMAP.md#playback-implementation-order). Check the same edition over direct and relayed delivery. Compare a private Stremio Server with Rust supervising FFmpeg only if it simplifies compatibility or recovery without compromising viewer isolation.
+3. **Sustained load.** Repeat over three evenings from a second household. Test one and then four simultaneous full sessions, including mixed routes, bitrate peaks, a weak connection and gaming on the desktop. Record GPU, CPU, upload, download, temporary bytes, startup and interruption metrics. Test whether one slow session affects others.
+4. **Provider comparison and pilot.** Run the paired trial. Invite one household after authentication and revocation work. Have them search, prepare, play, seek, resume and report a failure by support ID without operator help. Track interventions and interruptions for a month. Review the evidence before adding services, longer caching or hardware.
 
 For an optional local GPU test, run `node desktop-test.mjs <path-to-ffmpeg>` with a compatible NVIDIA GPU and FFmpeg build. The [experiment](desktop-test.mjs) generates temporary synthetic media, checks loopback range reads and compares conversion with and without burned-in captions. Keep raw machine reports outside the checkout.

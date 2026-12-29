@@ -86,12 +86,16 @@ The [buffering tests](apps/web/tests/buffering.spec.ts) hold the next byte range
 
 The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external playback providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
 
+The [playback plan for the MVP](ARCHITECTURE.md#discovery-and-delivery) and [40-case trial](RESEARCH.md#compare-playback-sources) describe future work. No playback subscription is needed to run the preview or its tests.
+
 ## Brand assets
 
-Use [Print](apps/web/public/brand/print.svg) in the desktop catalog header and [Hub](apps/web/public/brand/hub.svg) for compact headers. The sample keeps [Leader](apps/web/public/brand/leader.svg).
+[Logo usage and typography](DESIGN.md#typography) · [Brand assets](apps/web/public/brand)
 
 ## Project notes
 
-- [Architecture and next milestones](ARCHITECTURE.md)
+- [Product](PRODUCT.md) and [design guide](DESIGN.md)
+- [Current status and milestones](ROADMAP.md)
+- [Architecture](ARCHITECTURE.md)
 - [Review and testing guide](CONTRIBUTING.md)
 - [Playback experiments and trial template](RESEARCH.md)
