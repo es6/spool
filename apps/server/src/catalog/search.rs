@@ -98,8 +98,8 @@ async fn search_titles(catalog: &Catalog, query: &str) -> Result<SearchResults, 
         .append_pair("page", "1");
 
     let bytes = catalog.fetch(url).await?;
-    let page: Value = serde_json::from_slice(&bytes).map_err(|_| Unavailable)?;
-    let results = page["results"].as_array().ok_or(Unavailable)?;
+    let payload: Value = serde_json::from_slice(&bytes).map_err(|_| Unavailable)?;
+    let results = payload["results"].as_array().ok_or(Unavailable)?;
     let mut seen = std::collections::HashSet::new();
     let titles = results
         .iter()
@@ -114,13 +114,14 @@ fn parse_result(item: &Value) -> Option<SearchTitle> {
     if item["adult"] == true {
         return None;
     }
-    let (title_type, name, date) = match item["media_type"].as_str()? {
+    let (title_type, title_key, date_key) = match item["media_type"].as_str()? {
         "movie" => (TitleType::Movie, "title", "release_date"),
         "tv" => (TitleType::Series, "name", "first_air_date"),
         _ => return None,
     };
-    let tmdb_id = u32::try_from(item["id"].as_u64()?).ok()?;
-    let title = item[name].as_str()?.trim();
+    let id = item["id"].as_u64()?;
+    let tmdb_id = u32::try_from(id).ok()?;
+    let title = item[title_key].as_str()?.trim();
     if tmdb_id == 0 || title.is_empty() {
         return None;
     }
@@ -128,7 +129,7 @@ fn parse_result(item: &Value) -> Option<SearchTitle> {
         title_type,
         tmdb_id,
         title: title.to_owned(),
-        year: item[date].as_str().and_then(year),
+        year: item[date_key].as_str().and_then(year),
         overview: item["overview"]
             .as_str()
             .map(str::trim)
