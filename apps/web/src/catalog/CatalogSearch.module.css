@@ -14,7 +14,7 @@
   margin-block: clamp(1rem, 2.2vw, 2.5rem) 2rem;
   padding-bottom: 0.65rem;
   border-bottom: 2px solid #ffffff40;
-  color: #c7c1bc;
+  color: var(--color-text-muted);
 }
 .field:focus-within {
   border-color: var(--color-accent);
@@ -30,7 +30,7 @@
   outline: none;
   min-width: 0;
   flex: 1;
-  min-height: 44px;
+  min-height: var(--control-size);
 }
 .input::placeholder {
   color: #b9b2ae;
@@ -47,10 +47,10 @@
   justify-content: start;
   text-align: left;
   gap: 0.2rem;
-  border-radius: 0.6rem;
+  border-radius: var(--poster-radius);
 }
 .metadata {
-  color: #c7c1bc;
+  color: var(--color-text-muted);
   font-weight: 400;
 }
 .poster {
@@ -58,9 +58,9 @@
   place-items: center;
   aspect-ratio: 2/3;
   overflow: hidden;
-  background: #302b2b;
-  color: #c7c1bc;
-  border-radius: 0.6rem;
+  background: var(--poster-background);
+  color: var(--color-text-muted);
+  border-radius: var(--poster-radius);
   margin-bottom: 0.4rem;
 }
 .poster img {

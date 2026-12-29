@@ -48,7 +48,7 @@
     background: #ffffff24;
   }
   .secondary[aria-pressed='false'] {
-    color: #c7c1bc;
+    color: var(--color-text-muted);
   }
   .text {
     padding: 0;
