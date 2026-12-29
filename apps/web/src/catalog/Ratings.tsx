@@ -43,7 +43,7 @@ export const Ratings = ({ title }: RatingsProps) => {
   if (!scores?.letterboxd && !scores?.imdb && !scores?.rottenTomatoes) {
     return null
   }
-  const links = getRatingLinks(title)
+  const links = getRatingLinks(title, scores.imdbId)
   const percent = scores.rottenTomatoes?.value
   const isFresh = percent !== undefined && percent >= 60
   return (
@@ -63,6 +63,7 @@ export const Ratings = ({ title }: RatingsProps) => {
           label="IMDb"
           width={56}
           score={`${scores.imdb.value.toFixed(1)} / 10`}
+          href={links.imdb}
         />
       )}
       {percent !== undefined && (
