@@ -58,6 +58,7 @@ test.describe('title ratings', () => {
     )
     await expect(ratings.getByRole('listitem')).toHaveText(['4.4 / 5', '8.4 / 10', '60%'])
     await expect(ratings.getByAltText('IMDb')).toBeVisible()
+    await expect(ratings.getByRole('link', { name: /IMDb/ })).toHaveCount(0)
     await expect(ratings.getByAltText('Rotten Tomatoes, Fresh')).toBeVisible()
     await expect(ratings.getByRole('link', { name: /Rotten Tomatoes/ })).toHaveCount(0)
     expect(requests).toEqual(['/api/catalog/movie/7/ratings'])
@@ -74,7 +75,7 @@ test.describe('title ratings', () => {
     expect(await ratings.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
   })
 
-  test('a score just below Fresh links the splat to the matching film', async ({ page }) => {
+  test('IMDb and the 59% Rotten splat link to the matching film', async ({ page }) => {
     const dune = { ...movie, title: 'Dune: Part Two', tmdbId: 693134 }
     await page.route(catalog, (route) =>
       route.fulfill({ json: { titles: [dune], partial: false } }),
@@ -82,13 +83,33 @@ test.describe('title ratings', () => {
     await page.route('https://image.tmdb.org/**', (route) => route.abort())
     await page.route('**/api/catalog/movie/693134/ratings', (route) =>
       route.fulfill({
-        json: { ...movieRatings, tmdbId: dune.tmdbId, rottenTomatoes: { value: 59, votes: 100 } },
+        json: {
+          ...movieRatings,
+          tmdbId: dune.tmdbId,
+          imdbId: 'tt15239678',
+          rottenTomatoes: { value: 59, votes: 100 },
+        },
       }),
     )
     await page.goto('/')
     await page.getByRole('button', { name: 'More info' }).click()
     const rating = page.getByRole('link', { name: /Rotten Tomatoes, Rotten.*59%/ })
     await expect(rating).toHaveAttribute('href', 'https://www.rottentomatoes.com/m/dune_part_two')
+    await expect(page.getByRole('link', { name: /IMDb.*8\.4 \/ 10/ })).toHaveAttribute(
+      'href',
+      'https://www.imdb.com/title/tt15239678/',
+    )
+  })
+
+  test('a malformed IMDb ID leaves the score visible without a link', async ({ page }) => {
+    await page.route(movieScores, (route) =>
+      route.fulfill({ json: { ...movieRatings, imdbId: 'tt1234567/other' } }),
+    )
+    await page.goto('/')
+    await page.getByRole('button', { name: 'North', exact: true }).click()
+    const ratings = page.getByLabel('Ratings', { exact: true })
+    await expect(ratings).toContainText('8.4 / 10')
+    await expect(ratings.getByRole('link', { name: /IMDb/ })).toHaveCount(0)
   })
 
   test('unavailable ratings leave the synopsis and close control usable', async ({ page }) => {
@@ -101,9 +122,9 @@ test.describe('title ratings', () => {
     await expect(page.getByLabel('Ratings', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Close' })).toBeFocused()
   })
-  test('a series score never sends viewers to the Letterboxd homepage', async ({ page }) => {
+  test('a series links to IMDb and leaves Letterboxd as plain text', async ({ page }) => {
     await page.route(seriesScores, (route) =>
-      route.fulfill({ json: { ...movieRatings, kind: 'series' } }),
+      route.fulfill({ json: { ...movieRatings, kind: 'series', imdbId: 'tt0123456' } }),
     )
     await page.goto('/')
     await page.getByRole('button', { name: 'South', exact: true }).click()
@@ -111,6 +132,10 @@ test.describe('title ratings', () => {
     await expect(ratings.getByAltText('Letterboxd')).toBeVisible()
     await expect(ratings).toContainText('4.4 / 5')
     await expect(ratings.getByRole('link', { name: /Letterboxd/ })).toHaveCount(0)
+    await expect(ratings.getByRole('link', { name: /IMDb/ })).toHaveAttribute(
+      'href',
+      'https://www.imdb.com/title/tt0123456/',
+    )
   })
   test('an invalid Letterboxd score leaves a real zero percent visible', async ({ page }) => {
     await page.route(movieScores, (route) =>
