@@ -1,10 +1,10 @@
 # Spool · Architecture proposal for 1.0
 
-**Agreed for 1.0.** One monorepo, React and TypeScript for the web app, PostgreSQL for durable data, and an independent Spool application with selective Jellyfin reuse. One backend process on the host supervises FFmpeg child processes. Keep temporary video in a bounded working directory with automatic expiry. Plan for up to 50 invited accounts. Concurrent playback capacity requires separate measurement.
+**Agreed for 1.0.** One monorepo, React and TypeScript for the web app, Rust for playback coordination and PostgreSQL for durable data. Use the existing desktop. Size the pilot for 10–15 accounts and 3–4 concurrent viewers. The [roadmap](ROADMAP.md#playback-implementation-order) separates that target from future capacity.
 
 **Backend decision.** The [local web preview](README.md) requests a playback plan from an Axum and Tokio service in `apps/server`. Vite serves generated media. Progress stays in browser storage until we implement authenticated profiles and PostgreSQL with SQLx. See [playback checks](experiments/playback-check.mjs), [the progress model](experiments/progress-model.mjs) and [test methodology](RESEARCH.md).
 
-The first milestone is a complete viewing session across two browsers, including synchronized captions and resume.
+See the [milestones and acceptance criteria](ROADMAP.md#milestones).
 
 ## Why this stack
 
@@ -28,7 +28,7 @@ A concrete Rust lesson is cancellation. When the user leaves a title, dropping t
 
 **Styles.** Design tokens are shared named values for color, type, spacing and motion. [Tailwind theme variables](https://tailwindcss.com/docs/theme) can express them too. Prefer [CSS Modules](https://vite.dev/guide/features#css-modules) here so player overlays, focus states, reduced motion and fullscreen layout can be reviewed together next to the component. Tailwind's strengths are quick composition and consistent utility scales. Both approaches require design review. Avoid two complete styling systems.
 
-**Cache ownership.** Keep small, replaceable results like metadata and recent probe evidence in bounded API memory. Deduplicate concurrent checks for the same authorized key. Limit entries by size and time, scope them by identity and entitlement where needed, and recheck permissions on every access. Losing a cache entry must cause at most a fresh lookup. Persist accounts, progress and reviewed caption mappings in SQL. Keep temporary video on disk. A [shared Redis cache](https://redis.io/docs/latest/develop/use-cases/cache-aside/) becomes relevant when separate processes must coordinate or repeated upstream calls become a measured bottleneck. An in-memory job queue and a lookup cache serve different purposes.
+**Cache ownership.** Keep small, replaceable results like metadata and recent probe evidence in bounded API memory. Deduplicate concurrent checks for the same authorized key. Limit entries by size and time, scope them by identity and entitlement where needed, and recheck permissions on every access. Losing a cache entry must cause at most a fresh lookup. Persist accounts, progress, reviewed edition and caption evidence and resumable jobs in SQL. No permanent desktop video library. A [shared Redis cache](https://redis.io/docs/latest/develop/use-cases/cache-aside/) becomes relevant when separate processes must coordinate or repeated upstream calls become a measured bottleneck.
 
 ### Player controls and state ownership
 
@@ -42,13 +42,7 @@ Revisit Redux Toolkit if independent screens need to coordinate frequent client-
 
 **Shared UI.** The title, playback details and retry screens use the same button and heading components. CSS custom properties define shared colors, typography, focus treatment and control sizes. Keep layout and artwork in the screen’s CSS Module. Choose the heading level for the document outline and its appearance separately. Ordinary buttons default to `type="button"`. The close control explicitly submits the native dialog form so the browser can restore focus to its opener.
 
-**Component plan after the catalog PR stack merges (#16 through #23).** Build on `Button`, `IconButton` and `Heading` in focused follow-up PRs. Start with the screens that now share behavior.
-
-1. Share dialog labeling, dismissal and focus return across title details, search and playback details. Verify Escape closes only the active dialog and returns focus to its opener.
-2. Consolidate repeated typography, loading, empty and error states with `Text`, `StatusMessage` and accessible loading indicators. Check announcements, reduced motion and narrow screens. Add a spinner or skeleton where the wait warrants one.
-3. Extract `CatalogHeader`, `TitleCard`, `TitleShelf` and `ShowcaseControls` within the catalog. Keep artwork fallback in `TitleArt`. Verify keyboard navigation, focus after filtering and deliberate pause across shelf changes.
-
-Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. Build the slider with the custom player controls milestone.
+See [component responsibilities](DESIGN.md#components) and [next engineering work](ROADMAP.md#next-engineering-work). Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. Build the slider with the custom player controls milestone.
 
 **Startup timing.** Play and Retry start the clock before lookup and source fallback. A video frame callback supplies the first playing frame's presentation timestamp. A later frame must advance in media time to confirm it. Skip still frames while paused or seeking to the requested position. A manual seek, pause, tab visibility change or completion before confirmation makes the timing unavailable. A failure after a confirmed start belongs to interruption tracking.
 
@@ -59,8 +53,6 @@ Keep only the latest attempt in memory. Back marks a pending attempt abandoned a
 **Interrupted playback.** Let the browser handle ordinary waits. After playback advances, a network error on the video can trigger one automatic retry of the selected source. Keep the original startup measurement, close any open wait and resume at the interrupted position or pending seek target. Give playback five seconds to advance. If recovery fails, show the interruption screen. Back cancels recovery.
 
 Each retry consumes one of two slots for five minutes of elapsed time, even if it succeeds. Pausing lets time pass. Seeking changes only the media position. Starting again from the title resets the budget. The video element reports a network error without a reliable HTTP status, so even a permanent failure may cost one retry.
-
-**Next frontend steps.** Verify the edition, media timeline and English cue timing before switching sources automatically. The preview currently supplies one playable source and a deliberately broken first choice. Keep custom transport controls for a separate accessibility and design review.
 
 ### Backend and repository are separate decisions
 
@@ -74,7 +66,7 @@ Even 50 simultaneous viewers sending a progress update every 15 seconds would av
 
 | Data | Identity and invariant |
 |---|---|
-| Accounts, profiles and sessions | One invited account per person. Authorize every profile read, playback token, playlist, segment and subtitle request. Separate admin privileges |
+| Accounts, profiles and sessions | One invited account per person. Authorize each profile read, link issuance, renewal and Spool-served media request. Separate admin privileges |
 | Titles, episodes and editions | Catalog IDs identify a work. A stable file identity plus edition, timeline and selected audio identify a playback match. Expiring URLs are never primary keys |
 | Watchlist and progress | Unique per profile and item. Save edition too. Reject stale session updates by generation and sequence. Accept an intentional backward seek |
 | Caption matches | Key by edition fingerprint, audio track, subtitle revision and timing transform. Store provenance and review evidence. Keep personal offsets separate from shared corrections |
@@ -100,18 +92,52 @@ The server assigns the active session on takeover, with a fresh sequence baselin
 
 ## Application boundaries
 
-~~~text
-Browser    React UI, player, accessibility, per-device capabilities
-   │       same-origin API with authenticated sessions
-   ▼
-Spool API
-   ├── Accounts, catalog, watchlists, progress ── PostgreSQL
-   ├── Playback coordinator ── source adapters ── permitted media
-   ├── Caption matching ── timing checks ── verified cue files
-   └── Bounded media jobs ── FFmpeg / NVENC ── temporary segments
+Spool owns sign-in, title mapping, timing evidence, progress and route selection. The operator manages provider accounts. Keep credentials server-side and out of add-on results, client bundles and logs. No arbitrary URL entry, embedded third-party sites, advertising scripts or popups.
+
+### Discovery and delivery
+
+**Planned direct playback of one cached edition**
+
+~~~mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as Spool on desktop
+    participant A as AIOStreams
+    participant P as Media provider
+    B->>S: Play a title or episode
+    S->>A: Find candidates via Comet and MediaFusion
+    A-->>S: Candidate files
+    S->>P: Recheck cache and request temporary access
+    P-->>S: File details and playback link
+    S->>S: Verify edition, media, device and captions
+    S-->>B: Playback plan and verified English track
+    B->>P: Request video
+    P-->>B: Video and audio
+    B->>S: Save progress for this edition
 ~~~
 
-Spool owns identity, title mapping, timing evidence, progress and the choice of playback route. A source adapter can supply candidates without controlling the UI. Start with controlled fixtures, then one permitted real integration. No arbitrary URL entry, embedded third-party sites, advertising scripts, popups or provider credentials in the client.
+| Responsibility | MVP decision |
+|---|---|
+| Catalog | TMDB identifies movies and series. MDBList supplies optional ratings. Resolve the episode and cut separately. The catalog can remain visible during a playback outage. |
+| File discovery | Self-host [AIOStreams](https://github.com/Viren070/AIOStreams) with Comet and MediaFusion. Keep candidate identity and provenance through deduplication. Measure [overlap and misses](RESEARCH.md#compare-playback-sources) before adding sources. |
+| Delivery | A small internal interface checks availability, obtains or renews a file link, starts requested retrieval and reports status. Represent unknown availability separately from a miss. Keep provider-specific identifiers behind the adapter. Start with TorBox and compare Real-Debrid. |
+| Player | Spool chooses a route and edition. The browser decodes compatible video, reports buffer health and confirms playback. Nuvio is a client reference. Evaluate [Stremio Server](https://github.com/Stremio/server-docker) as an optional internal conversion service against Rust supervising FFmpeg. Neither requires installing a viewer app. |
+
+**Direct first.** Let the provider send compatible media to the viewer. Issue a fresh scoped link per session only when it contains no reusable account secret. A viewer can inspect the link, and revoking a Spool session may only prevent renewal until the existing link expires. If immediate revocation is required, serve the bytes through an authenticated relay. The desktop still handles new sessions, renewal, captions and progress.
+
+**Fallback routes.** A relay forwards bytes and consumes home upload. For incompatible media, try another verified compatible copy, a container change or audio-only conversion before re-encoding video. Evaluate provider conversion, then bounded local FFmpeg/NVENC work when needed. A remote relay moves bandwidth costs to the host. Measure before renting one.
+
+**Quality and continuity.** Choose the best sustainable version for this device and delivery path. Watch the buffered time ahead and actual transfer rate. Allow extra temporary headroom where the player controls buffering. A browser may manage its own progressive buffer. True adaptive streaming needs synchronized renditions of one timeline. A player can switch between aligned segments, but changing standalone files is a recovery attempt that may interrupt playback. Preserve audio choice and verify English timing again.
+
+### When nothing is immediately playable
+
+If a matching file needs retrieval, offer **Prepare**. Browsing and ordinary Play must never start an uncached retrieval. A lookup outage calls for Retry. A missing edition, incompatible device or caption gap needs its own explanation.
+
+1. **Preparing** starts only on confirmation. Persist the job, deduplicate equivalent requests, and let viewers leave and return. Scope visibility to the requesting profiles. Bound retries and total time, including after a restart.
+2. **Ready** requires a fresh file and edition check plus a usable route. Apply the same caption rules as Play. Recheck availability and issue a fresh link when playback starts. Ready can expire.
+3. **Failed** gives a reason and a next action. A stalled job must reach a terminal state. Preserve progress and avoid retry loops.
+
+### Optional service reuse
 
 **Optional Jellyfin integration.** Test native TV support and delivery features before introducing a second backend. A separate service adds another login, playback history and subtitle behavior to reconcile. Keep one authoritative progress store.
 
@@ -174,16 +200,9 @@ These are observed results from the experiment. Even two successful samples say 
 
 ## Scope, cost and delivery
 
-**Temporary storage only.** Use an application-owned working directory outside synced folders. Set a byte limit and minimum free space for each deployment. Track reservations before writing, enforce actual byte limits, stop admission on pressure and clean up on completion, cancellation, expiry and restart. Never evict active jobs or touch unrelated files. Keep logs, backups, settings and caption evidence separate. Increase the budget only if measured rebuffering or startup improves.
+**Temporary storage only.** Minimize local buffering. No disk cache size, retention period or persistent media store is agreed. If conversion needs temporary files, use an application-owned working directory outside synced folders. Set a byte limit and minimum free space. Track reservations before writing, enforce actual byte limits, stop admission on pressure and clean up on completion, cancellation, expiry and restart. Never evict active jobs or touch unrelated files. Keep logs, backups, settings and caption evidence separate. Increase the budget only if measured rebuffering or startup improves.
 
-**Interface.** Use familiar streaming interactions and original branding. Prioritize a responsive home page, predictable Back behavior, keyboard and remote focus, reduced motion, touch targets, clear loading and error states, persistent controls for captions and audio, and a countdown with Cancel before the next episode. No autoplaying audio, focus traps or unexpected new tabs. For 1.0 use Continue Watching, My List and a simple “More like this” row based on shared genres and exclusions for completed titles. Leave advanced personalization, shared social features and watch parties for later.
-
-| Stage | Exit evidence |
-|---|---|
-| 1 · One complete viewing session | An invited user opens a test title, plays with synchronized English, seeks, closes and resumes on a second browser. Another profile cannot read their progress. A broken first option is skipped. No permanent video remains |
-| 2 · One real authorized provider | Compare direct and converted playback on the same edition. Show honest missing-caption states, handle an expired URL and survive an outage without losing progress. Test actual household bandwidth and GPU contention during gaming |
-| 3 · Family pilot | Check the least capable living-room device, phone and desktop. Verify cold boot, revoke access, prove cache cleanup and restore account data. Confirm a failed play can be traced by support ID without recording secrets |
-| After 1.0 | Consider extra providers, native integrations, a richer dashboard or recommendations using measured gaps |
+The [design guide](DESIGN.md) covers interface behavior. The [roadmap](ROADMAP.md) tracks delivery stages, cast on pause and open decisions.
 
 **Tooling readiness.** The Windows preview was tested with Rust 1.100.1, the Visual Studio 2022 linker and Node 24. Both applications have lockfiles. See the [run instructions](README.md). PostgreSQL setup is a separate step.
 
