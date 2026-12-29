@@ -21,6 +21,7 @@ use tokio::{
 use super::{FEATURED_TITLES, TitleType};
 
 type TitleId = (TitleType, u32);
+type RatingsState = Option<Arc<Provider>>;
 
 #[derive(Debug)]
 enum RatingsError {
@@ -46,6 +47,23 @@ struct Cached {
     result: Option<Ratings>,
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Ratings {
+    #[serde(rename = "kind")]
+    title_type: TitleType,
+    tmdb_id: u32,
+    imdb: Option<Rating>,
+    rotten_tomatoes: Option<Rating>,
+    letterboxd: Option<Rating>,
+}
+
+#[derive(Clone, Serialize)]
+struct Rating {
+    value: f64,
+    votes: u64,
+}
+
 pub(super) fn router(base_url: &str, key: Option<&str>) -> Router {
     let provider = key
         .map(str::trim)
@@ -58,13 +76,13 @@ pub(super) fn router(base_url: &str, key: Option<&str>) -> Router {
 }
 
 async fn ratings(
-    State(provider): State<Option<Arc<Provider>>>,
+    State(provider): State<RatingsState>,
     path: Result<Path<TitleId>, PathRejection>,
 ) -> Response {
-    let index = path
-        .ok()
-        .and_then(|Path(title)| FEATURED_TITLES.iter().position(|&item| item == title));
-    let Some(index) = index else {
+    let Ok(Path(title)) = path else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(index) = FEATURED_TITLES.iter().position(|&item| item == title) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if let Some(provider) = provider
@@ -165,23 +183,6 @@ impl Provider {
     }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Ratings {
-    #[serde(rename = "kind")]
-    title_type: TitleType,
-    tmdb_id: u32,
-    imdb: Option<Rating>,
-    rotten_tomatoes: Option<Rating>,
-    letterboxd: Option<Rating>,
-}
-
-#[derive(Clone, Serialize)]
-struct Rating {
-    value: f64,
-    votes: u64,
-}
-
 fn parse_rating(items: &[Value], source: &str, scale: RangeInclusive<f64>) -> Option<Rating> {
     let item = items.iter().find(|item| item["source"] == source)?;
     let value = item["value"].as_f64()?;
@@ -191,7 +192,8 @@ fn parse_rating(items: &[Value], source: &str, scale: RangeInclusive<f64>) -> Op
         return None;
     }
     // MDBList's score stays on a 100-point scale even when endpoints disagree on value.
-    let expected_score = value * 100.0 / scale.end();
+    // Compute the multiplier first so 4.4 out of 5 maps to exactly 88 at the tolerance boundary.
+    let expected_score = value * (100.0 / scale.end());
     if !scale.contains(&value)
         || !(0.0..=100.0).contains(&score)
         || (expected_score - score).abs() > 1.0
