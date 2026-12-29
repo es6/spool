@@ -2,7 +2,7 @@ use super::*;
 use axum::{
     body::{Body, to_bytes},
     extract::Path,
-    http::{HeaderMap, Request},
+    http::{HeaderMap, Request, Uri},
 };
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -17,9 +17,11 @@ pub(super) async fn with_provider(provider: Router) -> Router {
 }
 
 async fn request(app: Router) -> (StatusCode, Value) {
-    let request = Request::get("/api/catalog/featured")
-        .body(Body::empty())
-        .unwrap();
+    get_json(app, "/api/catalog/featured").await
+}
+
+async fn get_json(app: Router, path: &str) -> (StatusCode, Value) {
+    let request = Request::get(path).body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();
     let status = response.status();
     let body = to_bytes(response.into_body(), 65536).await.unwrap();
@@ -30,11 +32,24 @@ async fn request(app: Router) -> (StatusCode, Value) {
 async fn simultaneous_visitors_share_one_refresh_in_editorial_order() {
     let calls = Arc::new(AtomicUsize::new(0));
     let count = calls.clone();
-    let details = move |headers: HeaderMap, Path((kind, id)): Path<(String, u32)>| async move {
+    let details = move |uri: Uri, headers: HeaderMap, Path((kind, id)): Path<(String, u32)>| async move {
+        assert!(
+            uri.query()
+                .unwrap()
+                .contains("append_to_response=images,external_ids")
+        );
         count.fetch_add(1, Ordering::Relaxed);
         assert_eq!(headers["authorization"], "Bearer private-test-token");
         let field = if kind == "movie" { "title" } else { "name" };
-        Json(json!({"id": id, field: "Sample", "extra": "private-test-token"}))
+        let imdb_id = if kind == "movie" {
+            "tt15239678"
+        } else {
+            "tt11280740"
+        };
+        Json(json!({
+            "id": id, field: "Sample", "extra": "private-test-token",
+            "external_ids": {"imdb_id": imdb_id}
+        }))
     };
     let app = with_provider(Router::new().route("/{kind}/{id}", get(details))).await;
     let (first, second) = tokio::join!(request(app.clone()), request(app));
@@ -51,6 +66,30 @@ async fn simultaneous_visitors_share_one_refresh_in_editorial_order() {
         .collect();
     assert_eq!(ids, [693134, 157336, 1184918, 95396, 126308, 94605]);
     assert_eq!(titles[3]["titleType"], "series");
+    assert_eq!(titles[0]["imdbId"], "tt15239678");
+    assert_eq!(titles[3]["imdbId"], "tt11280740");
+}
+
+#[tokio::test]
+async fn external_ids_use_the_requested_resource_and_reject_another_title() {
+    let provider = Router::new()
+        .route(
+            "/tv/7/external_ids",
+            get(|| async { Json(json!({"id": 7, "imdb_id": "tt0123456", "tvdb_id": 42})) }),
+        )
+        .route(
+            "/movie/7/external_ids",
+            get(|| async { Json(json!({"id": 8, "imdb_id": "tt15239678"})) }),
+        );
+    let app = with_provider(provider).await;
+    let (status, ids) = get_json(app.clone(), "/api/catalog/series/7/external-ids").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        ids,
+        json!({"titleType":"series", "tmdbId":7, "imdbId":"tt0123456"})
+    );
+    let (status, _) = get_json(app, "/api/catalog/movie/7/external-ids").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]

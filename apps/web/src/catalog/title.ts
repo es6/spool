@@ -7,6 +7,11 @@ export type TitleType = z.infer<typeof titleTypeSchema>
 export const titleSchema = z.object({
   titleType: titleTypeSchema,
   tmdbId: z.int().positive(),
+  imdbId: z
+    .string()
+    .regex(/^tt\d{7,8}$/)
+    .nullable()
+    .catch(null),
   title: z.string().trim().min(1),
   overview: z
     .string()

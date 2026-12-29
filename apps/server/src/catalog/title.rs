@@ -10,11 +10,21 @@ pub(super) enum TitleType {
     Series,
 }
 
+impl TitleType {
+    pub(super) fn tmdb_resource(self) -> &'static str {
+        match self {
+            Self::Movie => "movie",
+            Self::Series => "tv",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Title {
     title_type: TitleType,
     tmdb_id: u32,
+    imdb_id: Option<String>,
     title: String,
     overview: Option<String>,
     poster_path: Option<String>,
@@ -37,6 +47,17 @@ struct TmdbDetails {
     poster_path: Option<String>,
     #[serde(default)]
     images: Value,
+    #[serde(default)]
+    external_ids: Value,
+}
+
+pub(super) fn imdb_id(ids: &Value) -> Option<String> {
+    let id = ids["imdb_id"].as_str()?;
+    let digits = id.strip_prefix("tt")?;
+    if (7..=8).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Some(id.to_owned());
+    }
+    None
 }
 
 pub(super) fn image_path(path: &str) -> Option<&str> {
@@ -91,6 +112,7 @@ pub(super) fn normalize(title_type: TitleType, id: u32, bytes: &[u8]) -> Option<
     Some(Title {
         title_type,
         tmdb_id: id,
+        imdb_id: imdb_id(&data.external_ids),
         title: title.trim().to_owned(),
         overview: data.overview,
         poster_path: data
@@ -123,6 +145,13 @@ mod tests {
         assert!(normalize(TitleType::Movie, 7, bytes).is_none());
         assert!(normalize(TitleType::Series, 8, bytes).is_none());
         assert!(normalize(TitleType::Series, 7, br#"{"id":7,"title":"Film"}"#).is_none());
+    }
+
+    #[test]
+    fn imdb_links_require_a_title_id() {
+        for id in ["nm0073195", "tt123", "tt123456/", "tt0073195?foo"] {
+            assert_eq!(imdb_id(&serde_json::json!({"imdb_id":id})), None);
+        }
     }
 
     #[test]
