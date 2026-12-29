@@ -26,7 +26,7 @@ Use the model preferences in [AGENTS.md](AGENTS.md) and the [frontend convention
 
 ## Featured catalog
 
-`GET /api/catalog/featured` returns six curated movies and series in display order. The response contains `titles` and `partial`. Identify a title by both `kind` and `tmdbId`. Artwork paths are optional [TMDB image paths](https://developer.themoviedb.org/docs/image-basics). The preferred backdrop includes its width. A catalog entry says nothing about playback availability.
+`GET /api/catalog/featured` returns six curated movies and series in display order. The response contains `titles` and `partial`. Identify a title by both `titleType` (`movie` or `series`) and `tmdbId`. Artwork paths are optional [TMDB image paths](https://developer.themoviedb.org/docs/image-basics). The preferred backdrop includes its width. A catalog entry says nothing about playback availability.
 
 Use a [TMDB API Read Access Token](https://www.themoviedb.org/settings/api) on the server only. Set `SPOOL_TMDB_TOKEN` in the API process environment, or save it once under your Windows account for `.\web.ps1 api` in PowerShell:
 
@@ -47,13 +47,13 @@ Select **Search** to find movies and series beyond the six featured titles. Open
 
 Send `{"query":"Dune"}` as JSON to `POST /api/catalog/search`. The server forwards the phrase to [TMDB multi search](https://developer.themoviedb.org/reference/search-multi). The request body keeps search terms out of Spool URLs. Spool does not save searches. The API accepts 1–100 characters after trimming, rejects control characters and allows four simultaneous searches.
 
-The response contains up to 20 movies and series from the first page, in TMDB order. People and titles flagged as adult are excluded. Each result has a kind, TMDB ID and title. Year, synopsis and poster can be missing. An empty `titles` array means no matches on that page. HTTP 503 indicates an unavailable search.
+The response contains up to 20 movies and series from the first page, in TMDB order. People and titles flagged as adult are excluded. Each result includes `titleType`, `tmdbId` and `title`. Year, synopsis and poster can be missing. An empty `titles` array means no matches on that page. HTTP 503 indicates an unavailable search.
 
 ### Optional ratings
 
 Opening title details requests scores for that title. The synopsis opens immediately. If a source has no verified score, its label stays hidden. Closing details cancels the browser request.
 
-`GET /api/catalog/{kind}/{tmdbId}/ratings` looks up a single featured movie or series independently of Home. The API reports Letterboxd out of 5, IMDb out of 10 and the Rotten Tomatoes critics percentage. Each available source includes `value` and `votes`. A missing or inconsistent score, or one without a positive vote count, is `null`. The server shares results for six hours and caches failures for 15 minutes.
+`GET /api/catalog/{titleType}/{tmdbId}/ratings` looks up a single featured movie or series independently of Home. The API reports Letterboxd out of 5, IMDb out of 10 and the Rotten Tomatoes critics percentage. Each available source includes `value` and `votes`. A missing or inconsistent score, or one without a positive vote count, is `null`. The server shares results for six hours and caches failures for 15 minutes.
 
 Set `SPOOL_MDBLIST_KEY` in the API process environment or save an [MDBList API key](https://mdblist.com/preferences/#api) for the Windows launcher. Keep the key on the server. MDBList authenticates with a query parameter, so avoid logging outbound URLs.
 

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { selection } from '../src/catalog/featured'
 
 const movie = {
-  kind: 'movie',
+  titleType: 'movie',
   tmdbId: 7,
   title: 'North',
   overview: 'A winter journey.',
@@ -11,7 +11,7 @@ const movie = {
   logoPath: null,
   backdrop: null,
 }
-const series = { ...movie, kind: 'series', title: 'South' }
+const series = { ...movie, titleType: 'series', title: 'South' }
 const catalog = '**/api/catalog/featured'
 
 test.beforeEach(async ({ page }) => {
@@ -226,7 +226,7 @@ test('keyboard focus holds the selected title until it leaves the showcase', asy
 })
 test('malformed titles show a recoverable error', async ({ page }) => {
   await page.route(catalog, (route) =>
-    route.fulfill({ json: { titles: [{ ...movie, kind: 'person' }], partial: false } }),
+    route.fulfill({ json: { titles: [{ ...movie, titleType: 'person' }], partial: false } }),
   )
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('Please try again')

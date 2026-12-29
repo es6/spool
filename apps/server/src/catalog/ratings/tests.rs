@@ -79,7 +79,7 @@ async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
     assert_eq!(
         first.1,
         json!({
-            "kind":"movie","tmdbId":693134,
+            "titleType":"movie","tmdbId":693134,
             "letterboxd":{"value":4.4,"votes":31},
             "imdb":{"value":8.4,"votes":42},
             "rottenTomatoes":{"value":92.0,"votes":13}
@@ -148,7 +148,7 @@ async fn an_invalid_rating_cannot_hide_a_valid_zero_percent_critics_score() {
     let api = with_provider(Router::new().route("/tmdb/show/95396/", get(show))).await;
     let (status, body) = request(&api, SERIES).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["kind"], "series");
+    assert_eq!(body["titleType"], "series");
     assert_eq!(body["letterboxd"], Value::Null);
     assert_eq!(body["imdb"], Value::Null);
     assert_eq!(body["rottenTomatoes"]["value"].as_f64(), Some(0.0));

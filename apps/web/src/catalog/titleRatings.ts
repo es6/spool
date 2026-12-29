@@ -9,7 +9,7 @@ const rating = (minimum: number, maximum: number) =>
     .catch(null)
 
 const ratings = z.object({
-  kind: titleTypeSchema,
+  titleType: titleTypeSchema,
   tmdbId: z.int().positive(),
   letterboxd: rating(0.5, 5),
   imdb: rating(1, 10),
@@ -18,7 +18,7 @@ const ratings = z.object({
 
 export const parseRatings = (body: unknown, expectedType: TitleType, tmdbId: number) => {
   const { data } = ratings.safeParse(body)
-  if (!data || data.kind !== expectedType || data.tmdbId !== tmdbId) {
+  if (!data || data.titleType !== expectedType || data.tmdbId !== tmdbId) {
     return null
   }
   const { letterboxd, imdb, rottenTomatoes } = data

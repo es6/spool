@@ -13,7 +13,6 @@ pub(super) enum TitleType {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Title {
-    #[serde(rename = "kind")]
     title_type: TitleType,
     tmdb_id: u32,
     title: String,

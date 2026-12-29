@@ -2,14 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 const endpoint = '**/api/catalog/search'
 const movie = {
-  kind: 'movie',
+  titleType: 'movie',
   tmdbId: 7,
   title: 'North',
   year: 1984,
   overview: 'A winter journey.',
   posterPath: null,
 }
-const series = { ...movie, kind: 'series', year: 2024, overview: 'The expedition returns.' }
+const series = { ...movie, titleType: 'series', year: 2024, overview: 'The expedition returns.' }
 const featured = { ...movie, logoPath: null, backdrop: null }
 
 test.beforeEach(async ({ page }) => {
