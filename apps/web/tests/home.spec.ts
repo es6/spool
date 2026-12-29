@@ -38,6 +38,14 @@ test('partial results fit narrow screens', async ({ page }) => {
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
 })
 
+test('an empty filter still explains a partial catalog', async ({ page }) => {
+  await page.route(catalog, (route) => route.fulfill({ json: { titles: [movie], partial: true } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Series' }).click()
+  await expect(page.getByRole('status')).toContainText('Some titles are unavailable.')
+  await expect(page.getByRole('button', { name: 'More info' })).toHaveCount(0)
+})
+
 test('keyboard focus survives the last arrow and returns from details', async ({ page }) => {
   await openSelection(page)
   await expect(page.getByLabel('Previous title')).toHaveCount(0)
