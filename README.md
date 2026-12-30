@@ -18,6 +18,10 @@ The [player comparisons](apps/web/tests/player.prototype.spec.ts) use measuremen
 
 On a fresh machine use Rust stable, Node 24 with npm, Chrome and FFmpeg with libx264. Set `FFMPEG_PATH` to the executable if needed. Run `cargo run --locked` from `apps/server`. In `apps/web`, run `npm ci` once, then `npm run dev`, `npm run build` or `npm test`. The Vite development and preview servers generate the sample at startup, read it into memory and remove the temporary files. The static bundle alone has no video endpoint.
 
+### Automatic Codex verification on Windows
+
+Run `node .codex/install-web-hooks.cjs` once per repository. Review both Spool commands in Codex with `/hooks` or Settings → Hooks, then use a fresh session. Until trusted they are skipped. See [the verification hook](.codex/README.md) for scope, retry limits and removal.
+
 ## T3 Code on Windows
 
 In **Settings → Projects → Spool → Actions**, use **Import scripts** if an action from [t3.json](t3.json) is missing. These actions run manually. In a new checkout, run **Set up fresh checkout** once to install the locked web dependencies. It skips an existing `node_modules` folder. After a lockfile change, run `npm ci` in `apps/web` with Node 24 to refresh an existing checkout.
