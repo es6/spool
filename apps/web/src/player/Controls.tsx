@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { CaptionLines } from './mediaCommands'
+import type { CSSProperties } from 'react'
 import {
   ArrowLeft,
   Maximize,
@@ -84,6 +85,7 @@ export const Controls = ({
             <input
               type="range"
               aria-label="Volume"
+              style={{ '--level': Math.round(level * 100) + '%' } as CSSProperties}
               value={Math.round(level * 100)}
               onPointerDown={() => {
                 previousLevel.current = video.volume

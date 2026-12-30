@@ -137,6 +137,7 @@ export const Preferences = ({ video, lines, onLines, captionError, idle }: Prefe
             role="group"
             aria-label={english ? 'Caption display' : 'Speed'}
             className={styles.sheet}
+            data-menu={menu}
           >
             {english
               ? ([0, 1, 2] as const).map((index) => (

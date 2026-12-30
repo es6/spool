@@ -30,8 +30,7 @@
 .bar,
 .transport,
 .sound,
-.clock,
-.sheet {
+.clock {
   display: flex;
   align-items: center;
 }
@@ -54,6 +53,11 @@
   min-height: var(--size);
   pointer-events: auto;
 }
+.controls button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
 .controls button:hover,
 .controls button[aria-expanded='true'] {
   background: #ffffff20;
@@ -66,7 +70,9 @@
 .back {
   font-size: clamp(16px, 2vw, 32px);
   font-weight: 700;
-  gap: 1vw;
+  gap: clamp(8px, 1vw, 16px);
+  padding-inline: 0.5em 0.65em;
+  margin-left: -0.5em;
 }
 .diagnostics {
   position: absolute;
@@ -81,11 +87,19 @@ main:has(.controls[data-idle='true']) .diagnostics {
 .diagnostics > button {
   min-width: var(--size);
   min-height: var(--size);
-
+  border-radius: 8px;
   width: var(--size);
   padding: 0;
   border: 0;
   background: none;
+}
+.diagnostics > button:hover,
+.diagnostics > button:focus-visible {
+  background: #ffffff20;
+}
+.diagnostics > button svg {
+  width: clamp(18px, 1.9vw, 30px);
+  height: auto;
 }
 .diagnostics > button span {
   display: none;
@@ -97,13 +111,59 @@ main:has(.controls[data-idle='true']) .diagnostics {
   background: #1b1919f2;
   box-shadow: 0 4px 14px #0004;
   border-radius: 11px;
+  --speed-width: 52px;
+  --caption-widths: 48px 76px 80px;
+  --option-height: 38px;
+  display: grid;
+  grid-template-columns: var(--caption-widths);
   padding: 5px;
-  font-size: clamp(12px, 1.1vw, 16px);
+  gap: 4px;
+  font:
+    500 14px/1.35 'DM Sans Variable',
+    sans-serif;
   white-space: nowrap;
 }
 .sheet button {
-  padding: 0 clamp(6px, 1vw, 18px);
-  min-height: 38px;
+  min-width: 0;
+  min-height: var(--option-height);
+  padding: 0;
+  border-radius: 7px;
+  font-weight: inherit;
+}
+.sheet button[aria-pressed='false']:hover {
+  background: #ffffff1a;
+}
+.sheet[data-menu='speed'] {
+  grid-template-columns: repeat(5, var(--speed-width));
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 800px), (max-height: 380px) {
+  .sheet {
+    --speed-width: 44px;
+    --caption-widths: 38px 60px 66px;
+    --option-height: 36px;
+    font-size: 12px;
+  }
+}
+.controls button:focus-visible,
+.diagnostics > button:focus-visible,
+.controls input:focus-visible,
+.track:has(:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.preferences > button:focus-visible,
+.diagnostics > button:focus-visible {
+  position: relative;
+  outline: none;
+}
+.preferences > button:focus-visible::after,
+.diagnostics > button:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: clamp(2px, calc((var(--size) - 38px) / 2), 8px);
+  border: 2px solid var(--color-accent);
+  border-radius: 8px;
 }
 .sheet button[aria-pressed='true'] {
   background: #fffaf4;
@@ -146,17 +206,45 @@ main:has(.controls[data-idle='true']) .diagnostics {
 }
 .controls input {
   margin: 0;
-  accent-color: #fffaf4;
   touch-action: none;
   cursor: pointer;
 }
-.controls input:focus-visible {
-  outline: var(--focus-ring);
-}
+
 .sound input {
+  appearance: none;
+  background: transparent;
+  color: #fffaf4;
   width: clamp(48px, 10vw, 144px);
   height: 32px;
   display: none;
+}
+.sound input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 6px;
+  background: linear-gradient(to right, currentColor var(--level), #fff5 var(--level));
+}
+.sound input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 1px 4px #0006;
+}
+.sound input::-moz-range-track {
+  height: 4px;
+  background: #fff5;
+}
+.sound input::-moz-range-progress {
+  height: 4px;
+  background: currentColor;
+}
+.sound input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  background: currentColor;
 }
 .sound:hover input,
 .sound:focus-within input {
@@ -219,9 +307,7 @@ main:has(.controls[data-idle='true']) .diagnostics {
   width: 100%;
   height: 100%;
 }
-.track:has(:focus-visible) {
-  outline: var(--focus-ring);
-}
+
 .peek {
   position: absolute;
   bottom: 85%;
@@ -264,15 +350,45 @@ main:has(.controls[data-idle='true']) .diagnostics {
 .controls[data-idle='true'] button {
   pointer-events: none;
 }
+.loading {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .loading,
+  .sheet,
+  .preferences,
+  .bottom,
+  .diagnostics {
+    animation: appear var(--motion-enter);
+  }
+  .loading svg {
+    animation: spin 1s linear infinite;
+  }
+  .diagnostics,
   .top,
   .preferences,
   .bottom,
   .controls::before {
-    transition: opacity 0.16s;
+    transition: opacity var(--motion-control);
   }
   .words {
-    transition: bottom 0.16s;
+    transition: bottom var(--motion-control);
   }
 }
 @media (max-width: 580px), (max-height: 420px) {

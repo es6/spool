@@ -57,6 +57,7 @@ const expectPlaybackPast = async (video: Locator, seconds: number) => {
 
 test('delivery resumes on the same source with the next English cue', async ({ page }) => {
   const { video, stoppedAtSeconds, resumeDelivery } = await playUntilBuffering(page)
+  await expect(page.getByRole('status')).toContainText('Loading video')
   const originalVideo = await video.elementHandle()
   const source = await video.evaluate((player: HTMLVideoElement) => player.currentSrc)
   expect(source).toMatch(/\/backup\.mp4$/)
@@ -65,6 +66,7 @@ test('delivery resumes on the same source with the next English cue', async ({ p
   const expectCue = await observeCueAt(page, 7.5)
   resumeDelivery()
   await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
+  await expect(page.getByRole('status')).toHaveCount(0)
   const sameVideo = await video.evaluate((current, original) => current === original, originalVideo)
   expect(sameVideo).toBe(true)
   await expect(video).toHaveJSProperty('currentSrc', source)
@@ -77,7 +79,7 @@ test('failed delivery stops playback and preserves the resume point', async ({ p
   const source = await video.evaluate((player: HTMLVideoElement) => player.currentSrc)
   const dialog = await openDetails(page)
   const completedWaits = await expectActiveWait(dialog)
-  const startup = dialog.getByText(/\d+ ms to first playing frame/)
+  const startup = dialog.getByText(/\d+ ms to first frame/)
   const firstFrame = await startup.innerText()
 
   await failDelivery()
@@ -159,7 +161,7 @@ test('a completed wait updates the durations and preserves startup time', async 
   const { video, stoppedAtSeconds, resumeDelivery } = await playUntilBuffering(page)
   const dialog = await openDetails(page)
   const completedWaits = await expectActiveWait(dialog)
-  const startup = dialog.getByText(/\d+ ms to first playing frame/)
+  const startup = dialog.getByText(/\d+ ms to first frame/)
   const firstFrame = await startup.innerText()
   const before = await waitDurations(dialog)
 
@@ -189,6 +191,23 @@ test('a seek during playback does not count as buffering', async ({ page }) => {
   })
   await expectPlaybackPast(video, 16.2)
   await expect(waits).toHaveText(beforeSeek)
+})
+
+test('a slow seek shows feedback without adding a wait', async ({ page }) => {
+  const { video, resumeDelivery } = await playUntilBuffering(page)
+  const dialog = await openDetails(page)
+  const completed = await expectActiveWait(dialog)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Forward 10 seconds' }).click()
+  await expect(video).toHaveJSProperty('seeking', true)
+  await expect(page.getByRole('status')).toHaveText('Loading video…')
+  resumeDelivery()
+  await expect(video).toHaveJSProperty('seeking', false)
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await openDetails(page)
+  await expect(completed).toBeVisible()
 })
 
 test('pausing during buffering closes the wait before more bytes arrive', async ({ page }) => {

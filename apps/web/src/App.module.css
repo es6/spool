@@ -1,4 +1,6 @@
 .page {
+  --motion-control: 160ms ease-out;
+  --motion-enter: 200ms cubic-bezier(0.2, 0, 0, 1);
   --edge: clamp(24px, 6vw, 110px);
   min-height: 100svh;
   position: relative;
@@ -115,35 +117,85 @@
   transform: rotate(180deg);
 }
 .panel {
-  background: #151416;
-  border: 1px solid #ffffff28;
-  padding: 28px;
-  border-radius: 20px;
-  max-width: min(420px, 92vw);
-  color: inherit;
+  width: min(404px, calc(100vw - 24px));
+  max-width: none;
+  padding: 0 clamp(16px, 4vw, 24px);
+  border: 1px solid #ffffff20;
+  border-radius: 14px;
+  background: #1b1919;
+  color: var(--color-text);
+  font:
+    400 14px/1.45 'DM Sans Variable',
+    sans-serif;
 }
 .panel::backdrop {
-  background: #000b;
+  background: #0009;
 }
-.panel form {
-  float: right;
-  margin: -8px;
+.panel header,
+.film {
+  display: flex;
+  align-items: center;
 }
-.panel p,
+.panel header {
+  justify-content: space-between;
+  margin: 10px -10px 12px 0;
+}
+.panel h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.panel button {
+  border-radius: 50%;
+}
+.panel button:hover {
+  background: #ffffff18;
+  color: inherit;
+}
+.panel button:focus-visible {
+  outline-offset: -3px;
+}
+.film {
+  gap: 14px;
+  padding-bottom: 18px;
+}
+.film img {
+  width: 96px;
+  aspect-ratio: 16/9;
+  border-radius: 6px;
+}
+.film strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.film span,
 .panel dt {
-  font-size: var(--text-small);
-  color: #ccc3bd;
+  color: #c2bdb8;
 }
 .panel dl {
-  margin: 24px 0 0;
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  font-size: var(--text-small);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 12px;
+  padding: 16px 0;
+  margin: 0;
+  border-top: 1px solid #ffffff20;
+  font-variant-numeric: tabular-nums;
 }
 .panel dd {
   text-align: right;
   margin: 0;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel[open] {
+    animation: reveal var(--motion-enter);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 .viewer {
   position: absolute;
@@ -168,7 +220,8 @@
   display: grid;
   gap: 4px;
   position: absolute;
-  top: 14%;
+  top: max(14%, 4.5vh + clamp(36px, 4vw, 58px) + 64px);
+  pointer-events: none;
 }
 .messages span {
   padding: 6px 12px;
