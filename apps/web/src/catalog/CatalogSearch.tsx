@@ -7,7 +7,7 @@ import { titleKey, type Title } from './title'
 import { normalizeQuery, useTitleSearch } from './titleSearch'
 import styles from './CatalogSearch.module.css'
 
-const maxQueryLength = 100
+const MAX_QUERY_LENGTH = 100
 
 interface SearchPosterProps {
   path: string | null
@@ -106,7 +106,7 @@ export const CatalogSearch = ({ featured, onDetails, onCancel }: CatalogSearchPr
   const [phrase, setPhrase] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const query = normalizeQuery(phrase)
-  const tooLong = [...query].length > maxQueryLength
+  const tooLong = [...query].length > MAX_QUERY_LENGTH
   const showFeatured = query === '' && featured.length > 0
 
   useEffect(() => {
@@ -145,7 +145,7 @@ export const CatalogSearch = ({ featured, onDetails, onCancel }: CatalogSearchPr
       </div>
       {tooLong && (
         <p id="search-limit" role="status">
-          Enter a title of {maxQueryLength} characters or fewer.
+          Enter a title of {MAX_QUERY_LENGTH} characters or fewer.
         </p>
       )}
       {showFeatured && (
