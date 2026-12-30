@@ -3,7 +3,7 @@ use serde_json::Value;
 
 const MAX_BACKDROP_WIDTH: u32 = 3840;
 
-#[derive(Copy, Clone, Debug, Serialize)]
+#[derive(Copy, Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum TitleType {
     Movie,

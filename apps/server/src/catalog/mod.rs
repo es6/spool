@@ -1,3 +1,4 @@
+mod ratings;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -33,7 +34,10 @@ pub(super) fn routes() -> Router {
         Err(env::VarError::NotPresent) => Err(CatalogError::Unconfigured),
         Err(env::VarError::NotUnicode(_)) => Err(CatalogError::InvalidToken),
     };
-    router(catalog)
+    router(catalog).merge(ratings::router(
+        "https://api.mdblist.com",
+        env::var("SPOOL_MDBLIST_KEY").ok().as_deref(),
+    ))
 }
 
 fn router(catalog: CatalogState) -> Router {
