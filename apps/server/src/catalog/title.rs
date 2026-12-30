@@ -54,10 +54,10 @@ struct TmdbDetails {
 pub(super) fn imdb_id(ids: &Value) -> Option<String> {
     let id = ids["imdb_id"].as_str()?;
     let digits = id.strip_prefix("tt")?;
-    if (7..=8).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Some(id.to_owned());
+    if digits.len() < 7 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
     }
-    None
+    Some(id.to_owned())
 }
 
 pub(super) fn image_path(path: &str) -> Option<&str> {
@@ -149,7 +149,11 @@ mod tests {
 
     #[test]
     fn imdb_links_require_a_title_id() {
-        for id in ["nm0073195", "tt123", "tt123456/", "tt0073195?foo"] {
+        for id in ["tt0073195", "tt15239678", "tt123456789"] {
+            let parsed = imdb_id(&serde_json::json!({"imdb_id":id}));
+            assert_eq!(parsed.as_deref(), Some(id));
+        }
+        for id in ["nm0073195", "tt123456", "tt123456/", "tt0073195?foo"] {
             assert_eq!(imdb_id(&serde_json::json!({"imdb_id":id})), None);
         }
     }

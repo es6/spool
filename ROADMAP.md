@@ -5,14 +5,25 @@
 | Surface | What can be exercised |
 | --- | --- |
 | [Local player](README.md) | Umbra is a generated 24-second sample with chapters, fallback, captions, local resume, bounded reconnects and playback diagnostics. Progress stays in one browser. |
-| Catalog work in review | The catalog changes add six featured titles, type filters, details and first-page TMDB search. MDBList scores are optional. This work is separate from the local player preview. A catalog match does not establish playback availability. |
+| [Catalog](README.md#featured-catalog) | With TMDB configured, Home shows six featured picks, movie and series filters, title details and [first-page search](README.md#title-search). Featured titles can show [optional MDBList ratings](README.md#optional-ratings) and link to IMDb when an ID is available. Catalog playback and viewing history are still planned. |
 | [Approved Cinema design](DESIGN.md) | The standalone prototype demonstrates 32 titles, curated shelves, sample progress and episodes, saved ratings and personal actions. Play and Resume show stills. The prototype has no accounts, persistent history or live playback. |
 
 ## Next engineering work
 
-Once the catalog work lands, start with **dialog dismissal and focus return**. Share the native behavior in title and playback details. Search remains a page section. From a search result, opening details and holding Escape should return focus to that result. A second press should close Search and focus its header button. Preserve the playback element when closing playback details.
+### Shared components
+
+Start with **dialog dismissal and focus return**. Share the native behavior in title and playback details. Keep Search as a page section. Preserve the existing keyboard behavior. Holding Escape closes details and returns focus to the result. A second press closes Search and focuses the header button. An immediate new selection must survive the previous dialog’s close event. Closing playback details must preserve the video element.
 
 Then apply the [component guidance](DESIGN.md#components) to the catalog. Consolidate repeated text, status and loading behavior where it improves announcements and recovery. Build the header, artwork, shelves and showcase around live data. Check narrow screens, partial results, missing imagery and keyboard return before expanding the catalog.
+
+### Frontend linting
+
+Open a separate PR for the following checks. Keep formatting in Prettier.
+
+- Use `UPPER_SNAKE_CASE` for fixed module-level configuration constants such as `MAX_QUERY_LENGTH` and `SEARCH_DEBOUNCE_MS`. Migrate existing limits and timeouts together. Scope ESLint naming checks to configuration values so components, functions, schemas and local variables retain their usual names.
+- Enforce type-only imports and flag unhandled promises. Enable `rules-of-hooks` and `exhaustive-deps` from `eslint-plugin-react-hooks`.
+- Add Stylelint checks for invalid CSS, duplicate declarations, selector complexity and class naming in CSS Modules.
+- Verify that `.\web.ps1 check` and CI reject a misnamed configuration constant, a missing effect dependency and a duplicate CSS declaration.
 
 ## Milestones
 
@@ -37,6 +48,6 @@ The [discovery and delivery design](ARCHITECTURE.md#discovery-and-delivery) is p
 ## Open decisions
 
 - **Playback experiments.** Decide whether a second provider adds coverage or independent recovery, whether remote adaptive delivery works, and whether self-hosted Stremio Server saves work over Rust supervising FFmpeg. Defer proactive preparation, longer temporary caching, dedicated hardware and a VPS until measurements justify them. Leave room for 50 accounts and 12 simultaneous viewers without provisioning for them now.
-- **Search and player controls.** Revisit search layout and interactions when implementing the new catalog. Review branded controls and the timeline separately for keyboard, remote, touch, captions and fullscreen.
+- **Search and player controls.** Revisit search layout and interactions when applying the Cinema design to the live catalog. Review branded controls and the timeline separately for keyboard, remote, touch, captions and fullscreen.
 - **Personal history.** Decide when to remind someone about an unfinished title, when to mark an item watched and what personal rating scale to offer. Finishing a title never implies liking it.
 - **Cast on pause.** Plan a compact panel with actor photos, names and roles. Show who is on screen only with scene timings verified for that edition. Otherwise label title or episode credits “Cast”. Keep captions and controls visible, hide the panel on resume and never delay playback for cast data. Timing coverage and delivery date remain open.

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { titleSchema } from '../src/catalog/title'
 import { parseRatings } from '../src/catalog/titleRatings'
 const movie = {
   titleType: 'movie',
@@ -24,6 +25,15 @@ const movieRatings = {
   imdb: { value: 8.4, votes: 42 },
   rottenTomatoes: { value: 60, votes: 25 },
 }
+
+test('IMDb title IDs require tt and at least seven ASCII digits', () => {
+  for (const imdbId of ['tt0073195', 'tt15239678', 'tt123456789']) {
+    expect(titleSchema.parse({ ...movie, imdbId }).imdbId).toBe(imdbId)
+  }
+  for (const imdbId of ['nm0073195', 'tt123456', 'tt123456/', 'tt0073195?foo']) {
+    expect(titleSchema.parse({ ...movie, imdbId }).imdbId).toBeNull()
+  }
+})
 
 test('scores for another title type or ID are discarded even when the ratings are valid', () => {
   expect(parseRatings(movieRatings, 'series', 7)).toBeNull()
