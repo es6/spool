@@ -9,7 +9,7 @@ export const titleSchema = z.object({
   tmdbId: z.int().positive(),
   imdbId: z
     .string()
-    .regex(/^tt\d{7,8}$/)
+    .regex(/^tt\d{7,}$/)
     .nullable()
     .catch(null),
   title: z.string().trim().min(1),
