@@ -71,7 +71,7 @@ Restart the API and [check a movie](http://127.0.0.1:3817/api/catalog/movie/6931
 ## Review the Rust API
 
 1. Read [the HTTP tests](apps/server/tests/playback.rs). Predict what should happen when a title is unknown.
-2. Follow [the handler](apps/server/src/lib.rs). Axum gives it an owned title string for this request. The reply borrows fixed paths that live for the lifetime of the program. Real dynamically generated paths will need owned data.
+2. Follow [the handler and provider tests](apps/server/src/playback.rs). The fixture provider supplies the working Umbra backup. The primary stays deliberately broken to exercise browser fallback. The local link never expires, so tests simulate expiry during lookup. Only an expired link triggers one request for fresh access to the same edition. An expired replacement returns `503 link_expired` without media paths. A confirmed miss returns `409 not_cached` and a failed check returns `503 lookup_failed`.
 3. Follow [the browser request](apps/web/src/playbackPlan.ts) and [player](apps/web/src/Player.tsx). Click Play with the API stopped, then start it and retry. A failed lookup and a bad video have different recovery paths.
 
 The Rust API listens on loopback port 3817 by default. Vite proxies `/api` to it. To override the port, set `SPOOL_API_PORT` in both terminals before starting. The API, Vite and Playwright still accept `FREE_FLOW_API_PORT` when `SPOOL_API_PORT` is unset. Check [health](http://127.0.0.1:3817/health) or inspect [the plan through Vite](http://127.0.0.1:5173/api/playback/umbra). Logs show the lookup outcome without the requested title or media URLs. Keep this unauthenticated preview local.
