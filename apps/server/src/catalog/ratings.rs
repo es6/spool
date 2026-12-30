@@ -153,7 +153,7 @@ impl Provider {
             .join(&format!("/tmdb/{resource}/{id}/"))
             .map_err(|_| RatingsError::Request)?;
         url.query_pairs_mut().append_pair("apikey", &self.key);
-        let mut response = self
+        let response = self
             .client
             .get(url)
             .send()
@@ -162,13 +162,9 @@ impl Provider {
         if response.status() != StatusCode::OK {
             return Err(RatingsError::Status);
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| RatingsError::Body)? {
-            if bytes.len() + chunk.len() > MAX_BYTES {
-                return Err(RatingsError::Body);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
+        let bytes = super::read_bounded(response, MAX_BYTES)
+            .await
+            .ok_or(RatingsError::Body)?;
         let data: Value =
             serde_json::from_slice(&bytes).map_err(|_| RatingsError::InvalidPayload)?;
         if data["type"] != resource || data["ids"]["tmdb"] != id {

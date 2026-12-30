@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::{net::TcpListener, sync::Notify};
 use tower::ServiceExt;
 
-async fn with_provider(provider: Router) -> Router {
+pub(super) async fn with_provider(provider: Router) -> Router {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, provider).await.unwrap() });

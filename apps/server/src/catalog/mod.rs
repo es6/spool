@@ -1,4 +1,5 @@
 mod ratings;
+mod search;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -15,6 +16,7 @@ use title::{Title, TitleType, normalize};
 
 const COMPLETE_TTL: Duration = Duration::from_secs(15 * 60);
 const RETRY_TTL: Duration = Duration::from_secs(30);
+const MAX_CONCURRENT_SEARCHES: usize = 4;
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 
 const FEATURED_TITLES: [(TitleType, u32); 6] = [
@@ -43,6 +45,7 @@ pub(super) fn routes() -> Router {
 fn router(catalog: CatalogState) -> Router {
     Router::new()
         .route("/api/catalog/featured", get(featured))
+        .route("/api/catalog/search", search::route())
         .with_state(catalog)
 }
 
@@ -50,6 +53,7 @@ fn router(catalog: CatalogState) -> Router {
 struct Catalog {
     base_url: String,
     client: Client,
+    search_slots: Arc<tokio::sync::Semaphore>,
     cache: Arc<Mutex<Option<CachedSelection>>>,
 }
 
@@ -80,6 +84,7 @@ impl Catalog {
         Ok(Self {
             base_url: base_url.into(),
             client,
+            search_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_SEARCHES)),
             cache: Arc::default(),
         })
     }
@@ -110,7 +115,7 @@ impl Catalog {
     }
 
     async fn refresh(&self) -> Result<Featured, CatalogError> {
-        let requests = FEATURED_TITLES.map(|(kind, id)| self.lookup(kind, id));
+        let requests = FEATURED_TITLES.map(|(title_type, id)| self.lookup(title_type, id));
         let mut titles = Vec::new();
         let mut rejected = 0;
         let mut unavailable = 0;
@@ -134,9 +139,9 @@ impl Catalog {
         }
     }
 
-    async fn lookup(&self, kind: TitleType, id: u32) -> Result<Title, CatalogError> {
+    async fn lookup(&self, title_type: TitleType, id: u32) -> Result<Title, CatalogError> {
         use CatalogError::Unavailable;
-        let resource = match kind {
+        let resource = match title_type {
             TitleType::Movie => "movie",
             TitleType::Series => "tv",
         };
@@ -144,21 +149,33 @@ impl Catalog {
             "{}/{resource}/{id}?language=en-US&append_to_response=images&include_image_language=en,null",
             self.base_url
         );
-        let mut response = self.client.get(url).send().await.map_err(|_| Unavailable)?;
+        let bytes = self.fetch(url).await?;
+        normalize(title_type, id, &bytes).ok_or(Unavailable)
+    }
+
+    async fn fetch(&self, url: impl reqwest::IntoUrl) -> Result<Vec<u8>, CatalogError> {
+        use CatalogError::Unavailable;
+        let response = self.client.get(url).send().await.map_err(|_| Unavailable)?;
         match response.status() {
             StatusCode::OK => {}
             StatusCode::UNAUTHORIZED => return Err(CatalogError::Rejected),
             _ => return Err(Unavailable),
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| Unavailable)? {
-            if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
-                return Err(Unavailable);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        normalize(kind, id, &bytes).ok_or(Unavailable)
+        read_bounded(response, MAX_RESPONSE_BYTES)
+            .await
+            .ok_or(Unavailable)
     }
+}
+
+async fn read_bounded(mut response: reqwest::Response, limit: usize) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > limit {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(bytes)
 }
 
 #[derive(Clone, Serialize)]
@@ -167,7 +184,7 @@ struct Featured {
     partial: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum CatalogError {
     Unconfigured,
     InvalidToken,
