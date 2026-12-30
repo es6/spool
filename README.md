@@ -51,7 +51,7 @@ The response contains up to 20 movies and series from the first page, in TMDB or
 
 ### Optional ratings
 
-Opening title details requests scores for that title. The synopsis opens immediately. If a source has no verified score, its label stays hidden. Closing details cancels the browser request.
+Opening title details requests scores for that title. The synopsis opens immediately. If a source has no verified score, its label stays hidden. The IMDb score links to the movie or series when MDBList supplies a valid `imdbId`. Closing details cancels the browser request.
 
 `GET /api/catalog/{kind}/{tmdbId}/ratings` looks up a single featured movie or series independently of Home. The API reports Letterboxd out of 5, IMDb out of 10 and the Rotten Tomatoes critics percentage. Each available source includes `value` and `votes`. A missing or inconsistent score, or one without a positive vote count, is `null`. The server shares results for six hours and caches failures for 15 minutes.
 

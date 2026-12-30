@@ -1,4 +1,4 @@
-use super::{parse_rating, router};
+use super::{parse_imdb_id, parse_rating, router};
 use axum::{
     Json, Router,
     body::{Body, to_bytes},
@@ -63,7 +63,7 @@ async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
         count.fetch_add(1, Ordering::Relaxed);
         assert_eq!(uri.query(), Some("apikey=test%26key"));
         Json(json!({
-            "type":"movie", "ids":{"tmdb":693134},
+            "type":"movie", "ids":{"tmdb":693134,"imdb":"tt15239678"},
             "ratings":[
                 {"source":"letterboxd","value":4.4,"score":88,"votes":31},
                 {"source":"imdb","value":8.4,"score":84,"votes":42},
@@ -79,7 +79,7 @@ async fn concurrent_viewers_share_one_lookup_with_native_rating_scales() {
     assert_eq!(
         first.1,
         json!({
-            "kind":"movie","tmdbId":693134,
+            "kind":"movie","tmdbId":693134,"imdbId":"tt15239678",
             "letterboxd":{"value":4.4,"votes":31},
             "imdb":{"value":8.4,"votes":42},
             "rottenTomatoes":{"value":92.0,"votes":13}
@@ -115,6 +115,15 @@ async fn closing_details_does_not_restart_a_shared_refresh() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["letterboxd"], Value::Null);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn imdb_links_require_a_title_id() {
+    let top_level = json!({"imdb_id":"tt0073195"});
+    assert_eq!(parse_imdb_id(&top_level).as_deref(), Some("tt0073195"));
+    for id in ["nm0073195", "tt123", "tt123456/", "tt0073195?foo"] {
+        assert_eq!(parse_imdb_id(&json!({"ids":{"imdb":id}})), None);
+    }
 }
 
 #[test]
