@@ -32,7 +32,6 @@ struct SearchResults {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SearchTitle {
-    #[serde(rename = "kind")]
     title_type: TitleType,
     tmdb_id: u32,
     title: String,

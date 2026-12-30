@@ -50,7 +50,6 @@ struct Cached {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Ratings {
-    #[serde(rename = "kind")]
     title_type: TitleType,
     tmdb_id: u32,
     imdb_id: Option<String>,
@@ -72,7 +71,7 @@ pub(super) fn router(base_url: &str, key: Option<&str>) -> Router {
         .and_then(|key| Provider::new(base_url, key))
         .map(Arc::new);
     Router::new()
-        .route("/api/catalog/{kind}/{id}/ratings", get(ratings))
+        .route("/api/catalog/{titleType}/{tmdbId}/ratings", get(ratings))
         .with_state(provider)
 }
 

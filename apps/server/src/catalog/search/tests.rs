@@ -47,8 +47,8 @@ async fn one_encoded_query_returns_distinct_titles_in_provider_order() {
     assert_eq!(
         body,
         json!({"titles":[
-            {"kind":"series","tmdbId":7,"title":"South","year":2020,"posterPath":null,"overview":null},
-            {"kind":"movie","tmdbId":7,"title":"North","year":1985,"posterPath":"/n.jpg","overview":"Snow."}
+            {"titleType":"series","tmdbId":7,"title":"South","year":2020,"posterPath":null,"overview":null},
+            {"titleType":"movie","tmdbId":7,"title":"North","year":1985,"posterPath":"/n.jpg","overview":"Snow."}
         ]})
     );
 }

@@ -2,15 +2,13 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
 import { artworkPath, backdropSchema } from './artwork'
-import { titleSchema, toTitle } from './title'
+import { titleSchema } from './title'
 import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
 
-const featuredTitle = titleSchema
-  .extend({
-    logoPath: artworkPath.nullable(),
-    backdrop: backdropSchema.nullable(),
-  })
-  .transform(toTitle)
+const featuredTitle = titleSchema.extend({
+  logoPath: artworkPath.nullable(),
+  backdrop: backdropSchema.nullable(),
+})
 
 export const selection = z.object({ titles: z.array(featuredTitle), partial: z.boolean() })
 export type FeaturedTitle = z.infer<typeof featuredTitle>

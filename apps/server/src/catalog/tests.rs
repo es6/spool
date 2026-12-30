@@ -50,7 +50,7 @@ async fn simultaneous_visitors_share_one_refresh_in_editorial_order() {
         .map(|title| title["tmdbId"].as_u64().unwrap())
         .collect();
     assert_eq!(ids, [693134, 157336, 1184918, 95396, 126308, 94605]);
-    assert_eq!(titles[3]["kind"], "series");
+    assert_eq!(titles[3]["titleType"], "series");
 }
 
 #[tokio::test]

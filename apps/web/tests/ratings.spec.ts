@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { parseRatings } from '../src/catalog/titleRatings'
 const movie = {
-  kind: 'movie',
+  titleType: 'movie',
   tmdbId: 7,
   title: 'North',
   overview: 'A winter journey.',
@@ -11,20 +11,20 @@ const movie = {
 }
 const series = {
   ...movie,
-  kind: 'series',
+  titleType: 'series',
   title: 'South',
   overview: 'A summer voyage.',
 }
 const catalog = '**/api/catalog/featured'
 const movieRatings = {
-  kind: 'movie',
+  titleType: 'movie',
   tmdbId: 7,
   letterboxd: { value: 4.4, votes: 135 },
   imdb: { value: 8.4, votes: 42 },
   rottenTomatoes: { value: 60, votes: 25 },
 }
 
-test('scores for another kind or ID are discarded even when the ratings are valid', () => {
+test('scores for another title type or ID are discarded even when the ratings are valid', () => {
   expect(parseRatings(movieRatings, 'series', 7)).toBeNull()
   expect(parseRatings(movieRatings, 'movie', 8)).toBeNull()
 })
@@ -124,7 +124,7 @@ test.describe('title ratings', () => {
   })
   test('a series links to IMDb and leaves Letterboxd as plain text', async ({ page }) => {
     await page.route(seriesScores, (route) =>
-      route.fulfill({ json: { ...movieRatings, kind: 'series', imdbId: 'tt0123456' } }),
+      route.fulfill({ json: { ...movieRatings, titleType: 'series', imdbId: 'tt0123456' } }),
     )
     await page.goto('/')
     await page.getByRole('button', { name: 'South', exact: true }).click()
@@ -161,7 +161,7 @@ test.describe('title ratings', () => {
   }) => {
     await page.route(movieScores, () => {})
     await page.route(seriesScores, (route) =>
-      route.fulfill({ json: { ...movieRatings, kind: 'series', letterboxd: null } }),
+      route.fulfill({ json: { ...movieRatings, titleType: 'series', letterboxd: null } }),
     )
     await page.goto('/')
     const loading = page.waitForRequest(movieScores)

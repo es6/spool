@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
-import { titleSchema, toTitle } from './title'
+import { titleSchema } from './title'
 
-const searchTitle = titleSchema
-  .extend({ year: z.int().positive().max(9999).nullable() })
-  .transform(toTitle)
+const searchTitle = titleSchema.extend({ year: z.int().positive().max(9999).nullable() })
 const searchResponse = z.object({ titles: z.array(searchTitle).max(20) })
 
 const SEARCH_DEBOUNCE_MS = 300
