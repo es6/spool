@@ -75,7 +75,7 @@ const holdRemainingBytes = async (page: Page) => {
 
 export const playUntilBuffering = async (page: Page) => {
   const { rejectRemainingBytes, ...delivery } = await holdRemainingBytes(page)
-  await page.goto('/')
+  await page.goto('/umbra')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const video = page.locator('video')
 
@@ -88,6 +88,10 @@ export const playUntilBuffering = async (page: Page) => {
   const readPlayback = () =>
     video.evaluate((player: HTMLVideoElement) => ({
       hasAdvanced: player.currentTime > 0.5,
+      // The fixture has one-second keyframe intervals. Chrome can stall inside the last one.
+      nearBufferEnd:
+        player.buffered.length > 0 &&
+        player.buffered.end(player.buffered.length - 1) - player.currentTime < 1,
       hasNextFrame: player.readyState >= player.HAVE_FUTURE_DATA,
       paused: player.paused,
       seeking: player.seeking,
@@ -95,6 +99,7 @@ export const playUntilBuffering = async (page: Page) => {
     }))
   const stalled = {
     hasAdvanced: true,
+    nearBufferEnd: true,
     hasNextFrame: false,
     paused: false,
     seeking: false,

@@ -1,18 +1,52 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { actDuringRecovery, playUntilBuffering } from './bufferingFixture'
 
-const currentEnglishCue = (video: Locator) =>
-  video.evaluate((player: HTMLVideoElement) => {
-    const track = player.textTracks[0]
-    if (track?.language !== 'en' || track.mode !== 'showing') {
-      return null
+// Arm before recovery so a slow test runner can't miss the cue, even if Resume replaces the video.
+const observeCueAt = async (page: Page, seconds: number) => {
+  const observation = await page.evaluateHandle((seconds) => {
+    const sample = (player: HTMLVideoElement) => {
+      const track = player.querySelector('track')
+      const cue = track?.track.activeCues?.[0] as VTTCue | undefined
+      return {
+        seconds: player.currentTime,
+        loaded: track?.readyState === HTMLTrackElement.LOADED,
+        mode: track?.track.mode,
+        language: track?.track.language,
+        text: cue?.text,
+        synchronized:
+          !!cue && cue.startTime <= player.currentTime && player.currentTime < cue.endTime,
+      }
     }
-    const cue = track.activeCues?.[0] as VTTCue | undefined
-    if (cue && cue.startTime <= player.currentTime && player.currentTime < cue.endTime) {
-      return cue.text
+    let result: ReturnType<typeof sample> | undefined
+    const capture = ({ target }: Event) => {
+      if (
+        !(target instanceof HTMLVideoElement) ||
+        target.seeking ||
+        target.paused ||
+        target.currentTime < seconds
+      ) {
+        return
+      }
+      result = sample(target)
+      document.removeEventListener('timeupdate', capture, true)
     }
-    return null
-  })
+    document.addEventListener('timeupdate', capture, true)
+    return () => result
+  }, seconds)
+
+  return async (text: string) => {
+    const read = () => observation.evaluate((getResult) => getResult())
+    await expect.poll(read).toBeDefined()
+    const cue = await read()
+    expect(cue, `English cue at ${cue?.seconds}s`).toMatchObject({
+      loaded: true,
+      mode: 'showing',
+      language: 'en',
+      text,
+      synchronized: true,
+    })
+  }
+}
 
 const expectPlaybackPast = async (video: Locator, seconds: number) => {
   const position = () => video.evaluate((player: HTMLVideoElement) => player.currentTime)
@@ -26,12 +60,13 @@ test('delivery resumes on the same source with the next English cue', async ({ p
   expect(source).toMatch(/\/backup\.mp4$/)
   expect(stoppedAtSeconds).toBeLessThan(6.5)
 
+  const expectCue = await observeCueAt(page, 7.5)
   resumeDelivery()
   await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
   const sameVideo = await video.evaluate((current, original) => current === original, originalVideo)
   expect(sameVideo).toBe(true)
   await expect(video).toHaveJSProperty('currentSrc', source)
-  await expect.poll(() => currentEnglishCue(video)).toBe('Sunlight narrows to a crescent.')
+  await expectCue('Sunlight narrows to a crescent.')
 })
 
 test('failed delivery stops playback and preserves the resume point', async ({ page }) => {
@@ -39,7 +74,7 @@ test('failed delivery stops playback and preserves the resume point', async ({ p
     await playUntilBuffering(page)
   const source = await video.evaluate((player: HTMLVideoElement) => player.currentSrc)
   const dialog = await openDetails(page)
-  await expect(dialog.getByText('1 wait · active')).toBeVisible()
+  const completedWaits = await expectActiveWait(dialog)
   const startup = dialog.getByText(/\d+ ms to first playing frame/)
   const firstFrame = await startup.innerText()
 
@@ -48,7 +83,7 @@ test('failed delivery stops playback and preserves the resume point', async ({ p
   await expect(delivery).toHaveAttribute('aria-live', 'polite')
   expect(mediaLoads()).toBe(2)
   await expect(startup).toHaveText(firstFrame)
-  await expect(dialog.getByText('1 wait', { exact: true })).toBeVisible()
+  await expect(completedWaits).toBeVisible()
   await page.keyboard.press('Escape')
 
   await expect(page.getByRole('alert')).toContainText('Playback interrupted')
@@ -56,12 +91,13 @@ test('failed delivery stops playback and preserves the resume point', async ({ p
   const resume = page.getByRole('button', { name: /^Resume/ })
   await expect(resume).toBeFocused()
   await restoreDelivery()
+  const expectCue = await observeCueAt(page, 7.5)
   await resume.press('Enter')
   await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
   await expect(video).toHaveJSProperty('currentSrc', source)
   const resumedAt = await video.evaluate((player: HTMLVideoElement) => player.played.start(0))
   expect(Math.abs(resumedAt - stoppedAtSeconds)).toBeLessThan(1)
-  await expect.poll(() => currentEnglishCue(video)).toBe('Sunlight narrows to a crescent.')
+  await expectCue('Sunlight narrows to a crescent.')
 })
 
 test('a failed seek keeps the requested position for Resume', async ({ page }) => {
@@ -75,9 +111,10 @@ test('a failed seek keeps the requested position for Resume', async ({ page }) =
   await expect(resume).toBeFocused()
 
   await restoreDelivery()
+  const expectCue = await observeCueAt(page, 14)
   await resume.click()
   await expectPlaybackPast(video, 13.5)
-  await expect.poll(() => currentEnglishCue(video)).toBe('Light returns on the opposite edge.')
+  await expectCue('Light returns on the opposite edge.')
 })
 
 test('a fatal interruption is visible even without startup timing', async ({ page }) => {
@@ -98,58 +135,74 @@ const openDetails = async (page: Page) => {
   return page.getByRole('dialog')
 }
 
-test('one wait updates both durations and preserves startup time', async ({ page }) => {
-  const { video, stoppedAtSeconds, resumeDelivery } = await playUntilBuffering(page)
-  const dialog = await openDetails(page)
-  const waiting = dialog.getByText('1 wait · active')
+const expectActiveWait = async (dialog: Locator) => {
+  // Chrome may have already completed a short wait before the forced stall.
+  const waiting = dialog.getByText(/^[1-9]\d* waits? · active$/)
   await expect(waiting).toBeVisible()
   await expect(waiting).toHaveAttribute('aria-live', 'polite')
+  const count = parseInt(await waiting.innerText())
+  return dialog.getByText(count === 1 ? '1 wait' : `${count} waits`, { exact: true })
+}
+
+const waitDurations = async (dialog: Locator) => {
+  const durations = dialog.getByText(/^\d+ ms$/)
+  await expect(durations).toHaveCount(2)
+  return {
+    total: parseInt(await durations.first().innerText()),
+    longest: parseInt(await durations.last().innerText()),
+  }
+}
+
+test('a completed wait updates the durations and preserves startup time', async ({ page }) => {
+  const { video, stoppedAtSeconds, resumeDelivery } = await playUntilBuffering(page)
+  const dialog = await openDetails(page)
+  const completedWaits = await expectActiveWait(dialog)
   const startup = dialog.getByText(/\d+ ms to first playing frame/)
   const firstFrame = await startup.innerText()
+  const before = await waitDurations(dialog)
 
   resumeDelivery()
   await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
-  await expect(dialog.getByText('1 wait', { exact: true })).toBeVisible()
+  await expect(completedWaits).toBeVisible()
   await expect(startup).toHaveText(firstFrame)
 
-  const durations = dialog.getByText(/^[1-9]\d* ms$/)
-  await expect(durations).toHaveCount(2)
-  const [total, longest] = await durations.allTextContents()
-  expect(total).toBe(longest)
+  const after = await waitDurations(dialog)
+  const elapsed = after.total - before.total
+  expect(elapsed).toBeGreaterThan(0)
+  // The UI rounds each duration independently.
+  const expectedLongest = Math.max(before.longest, elapsed)
+  expect(Math.abs(after.longest - expectedLongest)).toBeLessThanOrEqual(1)
 })
 
 test('a seek during playback does not count as buffering', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/umbra')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const dialog = await openDetails(page)
-  const noWaits = dialog.getByText('0 waits', { exact: true })
-  await expect(noWaits).toBeVisible()
+  const waits = dialog.getByText(/^\d+ waits?$/)
+  const beforeSeek = await waits.innerText()
 
   const video = page.locator('video')
   await video.evaluate((player: HTMLVideoElement) => {
     player.currentTime = 16
   })
   await expectPlaybackPast(video, 16.2)
-  await expect(noWaits).toBeVisible()
+  await expect(waits).toHaveText(beforeSeek)
 })
 
 test('pausing during buffering closes the wait before more bytes arrive', async ({ page }) => {
   const { video, stoppedAtSeconds, resumeDelivery } = await playUntilBuffering(page)
   const dialog = await openDetails(page)
-  await expect(dialog.getByText('1 wait · active')).toBeVisible()
+  const completedWaits = await expectActiveWait(dialog)
 
   await video.evaluate((player: HTMLVideoElement) => player.pause())
-  const oneWait = dialog.getByText('1 wait', { exact: true })
-  await expect(oneWait).toBeVisible()
-  const durations = dialog.getByText(/^\d+ ms$/)
-  await expect(durations).toHaveCount(2)
-  const beforeResume = await durations.allTextContents()
+  await expect(completedWaits).toBeVisible()
+  const beforeResume = await waitDurations(dialog)
 
   resumeDelivery()
   await video.evaluate((player: HTMLVideoElement) => player.play())
   await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
-  await expect(durations).toHaveText(beforeResume)
-  await expect(oneWait).toBeVisible()
+  expect(await waitDurations(dialog)).toEqual(beforeResume)
+  await expect(completedWaits).toBeVisible()
 })
 
 test('reconnects on the selected source at the interruption', async ({ page }) => {
@@ -157,6 +210,7 @@ test('reconnects on the selected source at the interruption', async ({ page }) =
   const source = await video.evaluate((player: HTMLVideoElement) => player.currentSrc)
   const original = await video.elementHandle()
   await video.focus()
+  const expectCue = await observeCueAt(page, 7.5)
   await failDelivery('healthy retry')
   await expect(video).toBeFocused()
   expect(await video.evaluate((node, old) => node === old, original)).toBe(true)
@@ -167,7 +221,7 @@ test('reconnects on the selected source at the interruption', async ({ page }) =
   await expect(video).toHaveJSProperty('currentSrc', source)
   const resumedAt = await video.evaluate((player: HTMLVideoElement) => player.played.start(0))
   expect(Math.abs(resumedAt - stoppedAtSeconds)).toBeLessThan(0.2)
-  await expect.poll(() => currentEnglishCue(video)).toBe('Sunlight narrows to a crescent.')
+  await expectCue('Sunlight narrows to a crescent.')
 })
 
 test('reconnects at the last requested seek position', async ({ page }) => {
@@ -176,9 +230,10 @@ test('reconnects at the last requested seek position', async ({ page }) => {
     player.currentTime = 11
     player.currentTime = 13
   })
+  const expectCue = await observeCueAt(page, 14)
   await failDelivery('healthy retry')
   await expectPlaybackPast(video, 13.5)
-  await expect.poll(() => currentEnglishCue(video)).toBe('Light returns on the opposite edge.')
+  await expectCue('Light returns on the opposite edge.')
   expect(await video.evaluate((player: HTMLVideoElement) => player.played.start(0))).toBeCloseTo(
     13,
     1,
