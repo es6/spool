@@ -8,6 +8,9 @@ const searchTitle = titleSchema
   .transform(toTitle)
 const searchResponse = z.object({ titles: z.array(searchTitle).max(20) })
 
+const SEARCH_DEBOUNCE_MS = 300
+const SEARCH_TIMEOUT_MS = 8000
+
 type SearchState =
   | { status: 'loading' }
   | CatalogFailure
@@ -41,7 +44,7 @@ export const useTitleSearch = (query: string) => {
     }
     const controller = new AbortController()
     const load = async () => {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)])
       const result = await searchTitles(query, signal).catch((): SearchState => ({
         status: 'error',
         setupRequired: false,
@@ -50,7 +53,7 @@ export const useTitleSearch = (query: string) => {
         setState(result)
       }
     }
-    const timer = window.setTimeout(() => void load(), 300)
+    const timer = window.setTimeout(() => void load(), SEARCH_DEBOUNCE_MS)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
