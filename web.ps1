@@ -4,13 +4,37 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Get-SpoolCredential([string]$currentValue, [string]$fileName) {
+    if ($currentValue) { return $currentValue }
+    $file = Join-Path $env:LOCALAPPDATA "Spool\$fileName"
+    if (Test-Path -LiteralPath $file) {
+        try {
+            $secret = Get-Content -LiteralPath $file -Raw | ConvertTo-SecureString
+            return [Net.NetworkCredential]::new('', $secret).Password
+        } catch {
+            Write-Warning "Cannot read $fileName. Starting without that provider."
+        }
+    }
+}
+
 if ($Task -in @('api', 'rust-check')) {
     $cargo = Join-Path $HOME '.cargo/bin/cargo.exe'
     if (-not (Test-Path -LiteralPath $cargo)) { $cargo = 'cargo' }
     Push-Location -LiteralPath (Join-Path $PSScriptRoot 'apps/server')
+    $originalToken = $env:SPOOL_TMDB_TOKEN
+    $originalKey = $env:SPOOL_MDBLIST_KEY
     try {
+        $env:SPOOL_TMDB_TOKEN = $null
+        $env:SPOOL_MDBLIST_KEY = $null
         if ($Task -eq 'api') {
-            & $cargo run --locked
+            $artifacts = & $cargo build --bin spool-server --locked --message-format=json-render-diagnostics
+            if ($LASTEXITCODE -ne 0) { throw 'Could not build the Rust API.' }
+            $api = $artifacts | ForEach-Object { ConvertFrom-Json $_ } |
+                Where-Object { $_.executable -and $_.target.name -eq 'spool-server' }
+            $env:SPOOL_TMDB_TOKEN = Get-SpoolCredential $originalToken 'tmdb.token'
+            $env:SPOOL_MDBLIST_KEY = Get-SpoolCredential $originalKey 'mdblist.key'
+            & $api.executable
             if ($LASTEXITCODE -ne 0) { throw 'Could not run the Rust API.' }
         } else {
             & $cargo fmt --check
@@ -21,6 +45,8 @@ if ($Task -in @('api', 'rust-check')) {
             if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed.' }
         }
     } finally {
+        $env:SPOOL_TMDB_TOKEN = $originalToken
+        $env:SPOOL_MDBLIST_KEY = $originalKey
         Pop-Location
     }
     return

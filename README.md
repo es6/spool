@@ -1,6 +1,8 @@
 # Spool
 
-The first working piece is a local React player for **Umbra**, a silent 24-second eclipse animation. Start with [the preview](http://127.0.0.1:5173/) and select **Totality**. Open **Playback details** to see which source Chrome selected and how long it took to reach the first playing frame. Go back, reload and resume.
+Open [Home](http://127.0.0.1:5173/) to browse six featured titles with [TMDB configured](#featured-catalog). Movies and Series filter that selection. Open a poster or **More info** for a synopsis and [available ratings](#optional-ratings). Featured titles rotate every eight seconds unless paused or reduced motion is enabled.
+
+**Play sample** opens [Umbra](http://127.0.0.1:5173/umbra), a silent 24-second eclipse animation that works without TMDB. Select **Totality**. Open **Playback details** to see which source Chrome selected and how long it took to reach the first playing frame. Go back, reload and resume.
 
 **Startup** includes the wait for playback options and fallback. The time appears once a later frame confirms playback advanced. If timing is unavailable, you can still watch the clip. Back clears the display and Retry starts a new measurement.
 
@@ -22,6 +24,50 @@ Run **Start Rust API** and **Start web preview** in the same checkout. **Check w
 
 Use the model preferences in [AGENTS.md](AGENTS.md) and the [frontend conventions](CONTRIBUTING.md#frontend-conventions) when handing off work. [CLAUDE.md](CLAUDE.md) imports the same guidance for Claude Code. Review changes on GitHub.
 
+## Featured catalog
+
+`GET /api/catalog/featured` returns six curated movies and series in display order. The response contains `titles` and `partial`. Identify a title by both `titleType` (`movie` or `series`) and `tmdbId`. Artwork paths are optional [TMDB image paths](https://developer.themoviedb.org/docs/image-basics). The preferred backdrop includes its width. A catalog entry says nothing about playback availability.
+
+Use a [TMDB API Read Access Token](https://www.themoviedb.org/settings/api) on the server only. Set `SPOOL_TMDB_TOKEN` in the API process environment, or save it once under your Windows account for `.\web.ps1 api` in PowerShell:
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'Spool'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+Read-Host 'TMDB read token' -AsSecureString | ConvertFrom-SecureString |
+    Set-Content -LiteralPath (Join-Path $folder 'tmdb.token') -Encoding Ascii -NoNewline
+```
+
+Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback and viewing history are planned.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Title search
+
+Select **Search** to find movies and series beyond the six featured titles. Open a result for its synopsis. Press Escape once to return to that result and again to close search. Ratings are currently limited to featured titles. Search results describe the catalog and do not guarantee a playable source.
+
+Send `{"query":"Dune"}` as JSON to `POST /api/catalog/search`. The server forwards the phrase to [TMDB multi search](https://developer.themoviedb.org/reference/search-multi). The request body keeps search terms out of Spool URLs. Spool does not save searches. The API accepts 1–100 characters after trimming, rejects control characters and allows four simultaneous searches.
+
+The response contains up to 20 movies and series from the first page, in TMDB order. People and titles flagged as adult are excluded. Each result includes `titleType`, `tmdbId` and `title`. Year, synopsis and poster can be missing. An empty `titles` array means no matches on that page. HTTP 503 indicates an unavailable search.
+
+### Optional ratings
+
+Opening title details requests available scores while showing the synopsis immediately. If a source has no verified score, its label stays hidden. The IMDb score links to the movie or series when the title has a valid `imdbId`.
+
+Featured titles include external IDs in the existing TMDB artwork request. Opening a search result reuses a known IMDb ID or requests `GET /api/catalog/{titleType}/{tmdbId}/external-ids` for that result alone. Closing details cancels pending browser requests. If the lookup fails, the IMDb score remains visible without a link.
+
+`GET /api/catalog/{titleType}/{tmdbId}/ratings` looks up a single featured movie or series independently of Home. The API reports Letterboxd out of 5, IMDb out of 10 and the Rotten Tomatoes critics percentage. Each available source includes `value` and `votes`. A missing or inconsistent score, or one without a positive vote count, is `null`. The server shares results for six hours and caches failures for 15 minutes.
+
+Set `SPOOL_MDBLIST_KEY` in the API process environment or save an [MDBList API key](https://mdblist.com/preferences/#api) for the Windows launcher. Keep the key on the server. MDBList authenticates with a query parameter, so avoid logging outbound URLs.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'Spool'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+Read-Host 'MDBList API key' -AsSecureString | ConvertFrom-SecureString |
+    Set-Content -LiteralPath (Join-Path $folder 'mdblist.key') -Encoding Ascii -NoNewline
+```
+
+Restart the API and [check a movie](http://127.0.0.1:3817/api/catalog/movie/693134/ratings). An unlisted title returns HTTP 404. Missing configuration and provider failures return HTTP 503. The catalog and player work without MDBList.
+
 ## Review the Rust API
 
 1. Read [the HTTP tests](apps/server/tests/playback.rs). Predict what should happen when a title is unknown.
@@ -40,7 +86,7 @@ The browser tries the sources in order. The test checks that the media clock adv
 
 The [buffering tests](apps/web/tests/buffering.spec.ts) hold the next byte range until Chrome runs out of frames. If delivery resumes, the same video element continues with the expected English cue. If Chrome reports a network failure after playback has advanced, the player can reconnect to the same source once per interruption, up to twice in five minutes. If playback cannot recover, choose **Back to title**, then **Resume** when delivery is available again. Automatic source switching during playback remains planned.
 
-The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
+The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external playback providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
 
 The [playback plan for the MVP](ARCHITECTURE.md#discovery-and-delivery) and [40-case trial](RESEARCH.md#compare-playback-sources) describe future work. No playback subscription is needed to run the preview or its tests.
 

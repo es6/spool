@@ -1,8 +1,11 @@
 use axum::{Json, Router, extract::Path, http::StatusCode, routing::get};
 use serde::Serialize;
 
+mod catalog;
+
 pub fn app() -> Router {
     Router::new()
+        .merge(catalog::routes())
         .route("/health", get(|| async { StatusCode::OK }))
         .route("/api/playback/{title}", get(playback))
 }
