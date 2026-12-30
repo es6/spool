@@ -14,7 +14,12 @@ Once the catalog work lands, start with **dialog dismissal and focus return**. S
 
 Then apply the [component guidance](DESIGN.md#components) to the catalog. Consolidate repeated text, status and loading behavior where it improves announcements and recovery. Build the header, artwork, shelves and showcase around live data. Check narrow screens, partial results, missing imagery and keyboard return before expanding the catalog.
 
-After the catalog stack merges, open a separate **frontend linting PR**. Enable `rules-of-hooks` and `exhaustive-deps` from `eslint-plugin-react-hooks`. Add Stylelint checks for invalid CSS, duplicate declarations, selector complexity and class naming in CSS Modules. Keep formatting in Prettier. Verify that both `.\web.ps1 check` and CI catch a missing effect dependency and a duplicate CSS declaration.
+After the catalog stack merges, open a separate **frontend linting PR**. Keep formatting in Prettier.
+
+- Use `UPPER_SNAKE_CASE` for fixed module-level configuration constants such as `MAX_QUERY_LENGTH` and `SEARCH_DEBOUNCE_MS`. Migrate existing limits and timeouts together. Scope ESLint naming checks to configuration values so components, functions, schemas and local variables retain their usual names.
+- Enforce type-only imports and flag unhandled promises. Enable `rules-of-hooks` and `exhaustive-deps` from `eslint-plugin-react-hooks`.
+- Add Stylelint checks for invalid CSS, duplicate declarations, selector complexity and class naming in CSS Modules.
+- Verify that `.\web.ps1 check` and CI reject a misnamed configuration constant, a missing effect dependency and a duplicate CSS declaration.
 
 ## Milestones
 
