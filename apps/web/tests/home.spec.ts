@@ -14,6 +14,10 @@ const movie = {
 const series = { ...movie, kind: 'series', title: 'South' }
 const catalog = '**/api/catalog/featured'
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/catalog/*/*/ratings', (route) => route.fulfill({ status: 503 }))
+})
+
 test('artwork accepts only TMDB file paths', () => {
   const unsafe = { ...movie, logoPath: '//other.example/image.png' }
   expect(selection.safeParse({ titles: [unsafe], partial: false }).success).toBe(false)

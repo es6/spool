@@ -9,3 +9,11 @@
 .dialog::backdrop {
   background: #000b;
 }
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.body {
+  overflow-y: auto;
+}

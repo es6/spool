@@ -1,3 +1,5 @@
+import { Ratings } from './Ratings'
+import { titleKey } from './title'
 import styles from './TitleDetails.module.css'
 import { Button } from '../ui/Button'
 import { Heading } from '../ui/Heading'
@@ -17,10 +19,15 @@ export const TitleDetails = ({ title, onClose }: TitleDetailsProps) => (
     ref={showDetails}
     onClose={onClose}
   >
-    <Heading as="h2" variant="section" id="details-title">
-      {title.title}
-    </Heading>
-    <p>{title.overview ?? 'No synopsis available.'}</p>
+    <div className={styles.body}>
+      <Heading as="h2" variant="section" id="details-title">
+        {title.title}
+      </Heading>
+      <p>{title.overview ?? 'No synopsis available.'}</p>
+      <div aria-live="polite" aria-atomic="true">
+        <Ratings key={titleKey(title)} title={title} />
+      </div>
+    </div>
     <form method="dialog">
       <Button variant="primary" type="submit">
         Close
