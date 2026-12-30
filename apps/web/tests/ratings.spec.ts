@@ -12,6 +12,7 @@ const movie = {
 const series = {
   ...movie,
   titleType: 'series',
+  imdbId: 'tt0123456',
   title: 'South',
   overview: 'A summer voyage.',
 }
@@ -76,7 +77,7 @@ test.describe('title ratings', () => {
   })
 
   test('IMDb and the 59% Rotten splat link to the matching film', async ({ page }) => {
-    const dune = { ...movie, title: 'Dune: Part Two', tmdbId: 693134 }
+    const dune = { ...movie, title: 'Dune: Part Two', tmdbId: 693134, imdbId: 'tt15239678' }
     await page.route(catalog, (route) =>
       route.fulfill({ json: { titles: [dune], partial: false } }),
     )
@@ -86,7 +87,6 @@ test.describe('title ratings', () => {
         json: {
           ...movieRatings,
           tmdbId: dune.tmdbId,
-          imdbId: 'tt15239678',
           rottenTomatoes: { value: 59, votes: 100 },
         },
       }),
@@ -102,9 +102,11 @@ test.describe('title ratings', () => {
   })
 
   test('a malformed IMDb ID leaves the score visible without a link', async ({ page }) => {
-    await page.route(movieScores, (route) =>
-      route.fulfill({ json: { ...movieRatings, imdbId: 'tt1234567/other' } }),
+    const invalid = { ...movie, imdbId: 'tt1234567/other' }
+    await page.route(catalog, (route) =>
+      route.fulfill({ json: { titles: [invalid], partial: false } }),
     )
+    await page.route(movieScores, (route) => route.fulfill({ json: movieRatings }))
     await page.goto('/')
     await page.getByRole('button', { name: 'North', exact: true }).click()
     const ratings = page.getByLabel('Ratings', { exact: true })
@@ -124,7 +126,7 @@ test.describe('title ratings', () => {
   })
   test('a series links to IMDb and leaves Letterboxd as plain text', async ({ page }) => {
     await page.route(seriesScores, (route) =>
-      route.fulfill({ json: { ...movieRatings, titleType: 'series', imdbId: 'tt0123456' } }),
+      route.fulfill({ json: { ...movieRatings, titleType: 'series' } }),
     )
     await page.goto('/')
     await page.getByRole('button', { name: 'South', exact: true }).click()

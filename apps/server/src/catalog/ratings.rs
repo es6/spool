@@ -52,7 +52,6 @@ struct Cached {
 struct Ratings {
     title_type: TitleType,
     tmdb_id: u32,
-    imdb_id: Option<String>,
     imdb: Option<Rating>,
     rotten_tomatoes: Option<Rating>,
     letterboxd: Option<Rating>,
@@ -176,23 +175,11 @@ impl Provider {
         Ok(Ratings {
             title_type,
             tmdb_id: id,
-            imdb_id: parse_imdb_id(&data),
             imdb: parse_rating(items, "imdb", 1.0..=10.0),
             rotten_tomatoes: parse_rating(items, "tomatoes", 0.0..=100.0),
             letterboxd: parse_rating(items, "letterboxd", 0.5..=5.0),
         })
     }
-}
-
-fn parse_imdb_id(data: &Value) -> Option<String> {
-    let id = data["ids"]["imdb"]
-        .as_str()
-        .or_else(|| data["imdb_id"].as_str())?;
-    let digits = id.strip_prefix("tt")?;
-    if (7..=8).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Some(id.to_owned());
-    }
-    None
 }
 
 fn parse_rating(items: &[Value], source: &str, scale: RangeInclusive<f64>) -> Option<Rating> {

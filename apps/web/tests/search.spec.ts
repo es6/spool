@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { titles: [featured], partial: false } }),
   )
   await page.route('**/ratings', (route) => route.fulfill({ status: 503 }))
+  await page.route('**/external-ids', (route) => route.fulfill({ status: 503 }))
 })
 
 const openSearch = async (page: Page) => {
@@ -194,10 +195,63 @@ test('ratings eligibility uses both title type and ID', async ({ page }) => {
   await page.getByRole('button', { name: /North.*Series.*2024/i }).press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.locator('dialog')).toHaveCount(0)
   const lookup = page.waitForResponse('**/api/catalog/movie/7/ratings')
   await page.getByRole('button', { name: /North.*Movie.*1984/i }).press('Enter')
   await lookup
   expect(ratings).toEqual(['/api/catalog/movie/7/ratings'])
+})
+
+test('only opening a result looks up IDs and closing cancels the lookup', async ({ page }) => {
+  const known = { ...featured, imdbId: 'tt0123456' }
+  await page.route('**/api/catalog/featured', (route) =>
+    route.fulfill({ json: { titles: [known], partial: false } }),
+  )
+  const requests: string[] = []
+  await page.route('**/external-ids', (route) => {
+    requests.push(new URL(route.request().url()).pathname)
+  })
+  await searchNorth(page)
+  expect(requests).toEqual([])
+  const pending = page.waitForRequest('**/external-ids')
+  await page.getByRole('button', { name: /North.*Series.*2024/i }).click()
+  const request = await pending
+  await expect(page.getByRole('dialog')).toContainText(series.overview)
+  const cancelled = page.waitForEvent('requestfailed', {
+    predicate: (failed) => failed === request,
+    timeout: 4000,
+  })
+  await page.keyboard.press('Escape')
+  await cancelled
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await page.route('**/ratings', (route) =>
+    route.fulfill({ json: { titleType: 'movie', tmdbId: 7, imdb: { value: 8, votes: 42 } } }),
+  )
+  await page.getByRole('button', { name: /North.*Movie.*1984/i }).click()
+  await expect(page.getByRole('link', { name: /IMDb/ })).toHaveAttribute(
+    'href',
+    'https://www.imdb.com/title/tt0123456/',
+  )
+  expect(requests).toEqual(['/api/catalog/series/7/external-ids'])
+})
+
+test('a late IMDb ID links the existing score without requesting it again', async ({ page }) => {
+  let lookups = 0
+  await page.route('**/ratings', (route) => {
+    lookups++
+    return route.fulfill({ json: { titleType: 'movie', tmdbId: 7, imdb: { value: 8, votes: 42 } } })
+  })
+  await page.route('**/api/catalog/movie/7/external-ids', async (route) => {
+    await page.getByText('8.0 / 10').waitFor()
+    await route.fulfill({ json: { titleType: 'movie', tmdbId: 7, imdbId: 'tt0123456' } })
+  })
+  await searchNorth(page)
+  await page.getByRole('button', { name: /North.*Movie.*1984/i }).click()
+  await expect(page.getByRole('link', { name: /IMDb/ })).toHaveAttribute(
+    'href',
+    'https://www.imdb.com/title/tt0123456/',
+  )
+  expect(lookups).toBe(1)
 })
 
 test('a new phrase cancels an unfinished search and clearing hides its results', async ({

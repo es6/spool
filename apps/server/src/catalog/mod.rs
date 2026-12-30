@@ -4,9 +4,15 @@ mod search;
 mod tests;
 mod title;
 
-use std::{env, sync::Arc, time::Duration};
+use std::{env, num::NonZeroU32, sync::Arc, time::Duration};
 
-use axum::{Json, Router, extract::State, http::StatusCode, response::IntoResponse, routing::get};
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    response::IntoResponse,
+    routing::get,
+};
 use futures_util::future::join_all;
 use reqwest::{Client, redirect::Policy};
 use serde::Serialize;
@@ -46,6 +52,10 @@ fn router(catalog: CatalogState) -> Router {
     Router::new()
         .route("/api/catalog/featured", get(featured))
         .route("/api/catalog/search", search::route())
+        .route(
+            "/api/catalog/{titleType}/{tmdbId}/external-ids",
+            get(external_ids),
+        )
         .with_state(catalog)
 }
 
@@ -141,12 +151,9 @@ impl Catalog {
 
     async fn lookup(&self, title_type: TitleType, id: u32) -> Result<Title, CatalogError> {
         use CatalogError::Unavailable;
-        let resource = match title_type {
-            TitleType::Movie => "movie",
-            TitleType::Series => "tv",
-        };
+        let resource = title_type.tmdb_resource();
         let url = format!(
-            "{}/{resource}/{id}?language=en-US&append_to_response=images&include_image_language=en,null",
+            "{}/{resource}/{id}?language=en-US&append_to_response=images,external_ids&include_image_language=en,null",
             self.base_url
         );
         let bytes = self.fetch(url).await?;
@@ -215,4 +222,37 @@ async fn featured(State(catalog): State<CatalogState>) -> Result<Json<Featured>,
         .await
         .map_err(|_| CatalogError::Unavailable)?
         .map(Json)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ExternalIds {
+    title_type: TitleType,
+    tmdb_id: u32,
+    imdb_id: Option<String>,
+}
+
+async fn external_ids(
+    State(catalog): State<CatalogState>,
+    Path((title_type, id)): Path<(TitleType, NonZeroU32)>,
+) -> Result<Json<ExternalIds>, CatalogError> {
+    let catalog = catalog?;
+    let _permit = catalog
+        .search_slots
+        .try_acquire()
+        .map_err(|_| CatalogError::Unavailable)?;
+    let resource = title_type.tmdb_resource();
+    let bytes = catalog
+        .fetch(format!("{}/{resource}/{id}/external_ids", catalog.base_url))
+        .await?;
+    let ids: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|_| CatalogError::Unavailable)?;
+    if ids["id"] != id.get() {
+        return Err(CatalogError::Unavailable);
+    }
+    Ok(Json(ExternalIds {
+        title_type,
+        tmdb_id: id.get(),
+        imdb_id: title::imdb_id(&ids),
+    }))
 }

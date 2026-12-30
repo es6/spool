@@ -6,6 +6,7 @@ import { FeaturedCatalog } from './FeaturedCatalog'
 import { CatalogSearch } from './CatalogSearch'
 import { Search } from 'lucide-react'
 import { TitleDetails } from './TitleDetails'
+import { useTitleDetails } from './useTitleDetails'
 import styles from './Home.module.css'
 
 export interface Filter {
@@ -22,11 +23,11 @@ const filters: Filter[] = [
 export const Home = () => {
   const { state, retry } = useFeatured()
   const [filter, setFilter] = useState(home)
-  const [details, setDetails] = useState<Title | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchButton = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
   const featured = state.status === 'ready' ? state.data.titles : []
+  const { details, selectTitle, openSearchResult } = useTitleDetails(featured)
   const cancelSearch = () => {
     setSearchOpen(false)
     searchButton.current?.focus()
@@ -78,14 +79,14 @@ export const Home = () => {
         </div>
       </header>
       {searchOpen && (
-        <CatalogSearch featured={featured} onDetails={setDetails} onCancel={cancelSearch} />
+        <CatalogSearch featured={featured} onDetails={openSearchResult} onCancel={cancelSearch} />
       )}
       <div hidden={searchOpen}>
         <FeaturedCatalog
           state={state}
           filter={filter}
           suspended={searchOpen || !!details}
-          onDetails={setDetails}
+          onDetails={selectTitle}
           onRetry={() => {
             main.current?.focus()
             retry()
@@ -96,7 +97,7 @@ export const Home = () => {
         <TitleDetails
           title={details}
           showRatings={canRequestRatings(details)}
-          onClose={() => setDetails(null)}
+          onClose={() => selectTitle(null)}
         />
       )}
     </main>
