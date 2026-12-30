@@ -22,6 +22,23 @@ Run **Start Rust API** and **Start web preview** in the same checkout. **Check w
 
 Use the model preferences in [AGENTS.md](AGENTS.md) and the [frontend conventions](CONTRIBUTING.md#frontend-conventions) when handing off work. [CLAUDE.md](CLAUDE.md) imports the same guidance for Claude Code. Review changes on GitHub.
 
+## Featured catalog
+
+`GET /api/catalog/featured` returns six curated movies and series in display order. The response contains `titles` and `partial`. Identify a title by both `kind` and `tmdbId`. Artwork paths are optional [TMDB image paths](https://developer.themoviedb.org/docs/image-basics). The preferred backdrop includes its width. A catalog entry says nothing about playback availability.
+
+Use a [TMDB API Read Access Token](https://www.themoviedb.org/settings/api) on the server only. Set `SPOOL_TMDB_TOKEN` in the API process environment, or save it once under your Windows account for `.\web.ps1 api` in PowerShell:
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'Spool'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+Read-Host 'TMDB read token' -AsSecureString | ConvertFrom-SecureString |
+    Set-Content -LiteralPath (Join-Path $folder 'tmdb.token') -Encoding Ascii -NoNewline
+```
+
+Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. Health and Umbra work without a token. The web catalog and ratings are planned.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## Review the Rust API
 
 1. Read [the HTTP tests](apps/server/tests/playback.rs). Predict what should happen when a title is unknown.
@@ -40,7 +57,7 @@ The browser tries the sources in order. The test checks that the media clock adv
 
 The [buffering tests](apps/web/tests/buffering.spec.ts) hold the next byte range until Chrome runs out of frames. If delivery resumes, the same video element continues with the expected English cue. If Chrome reports a network failure after playback has advanced, the player can reconnect to the same source once per interruption, up to twice in five minutes. If playback cannot recover, choose **Back to title**, then **Resume** when delivery is available again. Automatic source switching during playback remains planned.
 
-The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
+The preview saves one timestamp in this browser. It keeps the original bookmark key so existing viewers can resume after the rename. It has no accounts or external playback providers. The sample checks timed descriptions on a known timeline. Testing real speech, edition mismatches, long-term drift and other devices remains open.
 
 The [playback plan for the MVP](ARCHITECTURE.md#discovery-and-delivery) and [40-case trial](RESEARCH.md#compare-playback-sources) describe future work. No playback subscription is needed to run the preview or its tests.
 
