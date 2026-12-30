@@ -49,17 +49,17 @@ interface FeaturedShowcaseProps {
   titles: FeaturedTitle[]
   paused: boolean
   onPausedChange: (paused: boolean) => void
-  detailsOpen: boolean
+  suspended: boolean
   onDetails: (title: FeaturedTitle) => void
 }
 
 export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
-  const { titles, detailsOpen, onDetails, paused, onPausedChange } = props
+  const { titles, suspended, onDetails, paused, onPausedChange } = props
   const [index, setIndex] = useState(0)
   const [focused, setFocused] = useState(false)
   const current = titles[index]
   const count = titles.length
-  const rotating = count > 1 && !paused && !focused && !detailsOpen
+  const rotating = count > 1 && !paused && !focused && !suspended
   const nextTitle = titles[(index + 1) % count]
   const nextArt = nextTitle && (getCuratedFeature(nextTitle)?.backdrop ?? nextTitle.backdrop)
   const dots = useRef<HTMLDivElement>(null)

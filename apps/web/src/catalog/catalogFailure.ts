@@ -9,7 +9,12 @@ const setupFailure = z.object({
   ]),
 })
 
-export const parseCatalogFailure = async (response: Response) => {
+export interface CatalogFailure {
+  status: 'error'
+  setupRequired: boolean
+}
+
+export const parseCatalogFailure = async (response: Response): Promise<CatalogFailure> => {
   const body: unknown = await response.json().catch(() => null)
-  return { status: 'error' as const, setupRequired: setupFailure.safeParse(body).success }
+  return { status: 'error', setupRequired: setupFailure.safeParse(body).success }
 }

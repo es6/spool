@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
+
 import { artworkPath, backdropSchema } from './artwork'
-import { parseCatalogFailure } from './catalogFailure'
 import { titleSchema, toTitle } from './title'
+import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
 
 const featuredTitle = titleSchema
   .extend({
@@ -14,10 +15,8 @@ const featuredTitle = titleSchema
 export const selection = z.object({ titles: z.array(featuredTitle), partial: z.boolean() })
 export type FeaturedTitle = z.infer<typeof featuredTitle>
 
-type Featured =
-  | { status: 'loading' }
-  | { status: 'error'; setupRequired: boolean }
-  | { status: 'ready'; data: z.infer<typeof selection> }
+export type Featured =
+  { status: 'loading' } | CatalogFailure | { status: 'ready'; data: z.infer<typeof selection> }
 
 export const useFeatured = () => {
   const [state, setState] = useState<Featured>({ status: 'loading' })
