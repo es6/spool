@@ -12,7 +12,9 @@ After a confirmed start, **Buffering** counts waits, including any wait in progr
 
 In two PowerShell terminals at the project root, run `.\web.ps1 api` for Rust and `.\web.ps1` for React. Leave both running and use Ctrl+C to stop each. Restart the API after editing Rust. The launcher uses the current user's Rust installation and chooses a compatible Node installation without changing your system PATH.
 
-Run `.\web.ps1 check` for formatting, ESLint, Stylelint, TypeScript and bundling. Run `.\web.ps1 test` for the focused TypeScript checks and Chrome journeys. Playwright can start both servers or reuse them if already running.
+Run `.\web.ps1 check` for formatting, ESLint, Stylelint, TypeScript, bundling and automated Chrome checks for the player, Home and search. Run `.\web.ps1 test` for the full suite including controlled playback failures. Both commands start fresh loopback servers on separate ports and leave your open preview alone.
+
+The [player comparisons](apps/web/tests/player.prototype.spec.ts) use measurements from the approved Player C prototype at 1280, 402 and 320px. To drive the original alongside Umbra, place the trusted standalone export in `.local/Spool-Player.html` or set `SPOOL_PLAYER_PROTOTYPE` to its absolute path. Failure screenshots go to `apps/web/test-results`. Fix the discrepancy and rerun the check. Only change reference values when a new design is approved.
 
 On a fresh machine use Rust stable, Node 24 with npm, Chrome and FFmpeg with libx264. Set `FFMPEG_PATH` to the executable if needed. Run `cargo run --locked` from `apps/server`. In `apps/web`, run `npm ci` once, then `npm run dev`, `npm run build` or `npm test`. The Vite development and preview servers generate the sample at startup, read it into memory and remove the temporary files. The static bundle alone has no video endpoint.
 
@@ -20,7 +22,7 @@ On a fresh machine use Rust stable, Node 24 with npm, Chrome and FFmpeg with lib
 
 In **Settings → Projects → Spool → Actions**, use **Import scripts** if an action from [t3.json](t3.json) is missing. These actions run manually. In a new checkout, run **Set up fresh checkout** once to install the locked web dependencies. It skips an existing `node_modules` folder. After a lockfile change, run `npm ci` in `apps/web` with Node 24 to refresh an existing checkout.
 
-Run **Start Rust API** and **Start web preview** in the same checkout. **Check web** runs `.\web.ps1 check`. **Check Rust** runs rustfmt, Clippy and tests. **Test playback in Chrome** runs the playback suite. The preview and API share fixed ports across checkouts. Stop an older checkout's servers before testing another branch so Playwright won't reuse the wrong build.
+Run **Start Rust API** and **Start web preview** in the same checkout. **Check web** runs `.\web.ps1 check`. **Check Rust** runs rustfmt, Clippy and tests. **Test playback in Chrome** runs the playback suite. The manual preview actions still use fixed ports.
 
 Use the model preferences in [AGENTS.md](AGENTS.md) and the [frontend conventions](CONTRIBUTING.md#frontend-conventions) when handing off work. [CLAUDE.md](CLAUDE.md) imports the same guidance for Claude Code. Review changes on GitHub.
 

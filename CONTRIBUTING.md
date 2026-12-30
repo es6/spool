@@ -70,7 +70,7 @@ Run `.\web.ps1 check` from the root for Prettier, ESLint, Stylelint, strict Type
 | Rust API | Formatting, Clippy with warnings denied and locked Cargo tests | `.\web.ps1 rust-check` |
 | Chrome playback | TypeScript tests and real Chrome journeys against the local Rust API and generated MP4 | `.\web.ps1 test` |
 
-CI starts fresh servers and rejects focused, skipped or flaky tests. Local runs can reuse the servers on ports 3817 and 5173. If results differ, stop the preview servers and run the suite with `CI=true` in the environment. Check the Chrome version in the job log before investigating media differences.
+CI starts fresh servers and rejects focused, skipped or flaky tests. The Windows launcher starts fresh servers on isolated loopback ports for both checks and tests. Direct npm runs can reuse preview servers on ports 3817 and 5173. Check the Chrome version in the job log before investigating media differences.
 
 ### Frontend conventions
 
