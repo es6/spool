@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { z } from 'zod'
 import { titleTypeSchema, type Title, type TitleType } from './title'
 
+const RATINGS_TIMEOUT_MS = 8000
+
 const rating = (minimum: number, maximum: number) =>
   z
     .object({ value: z.number().min(minimum).max(maximum), votes: z.int().positive() })
@@ -30,7 +32,7 @@ export const useTitleRatings = ({ titleType, tmdbId }: Title) => {
 
   useEffect(() => {
     const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(RATINGS_TIMEOUT_MS)])
     const load = async () => {
       try {
         const response = await fetch(`/api/catalog/${titleType}/${tmdbId}/ratings`, {

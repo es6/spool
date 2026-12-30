@@ -1,5 +1,5 @@
-const retryLimit = 2
-const retryWindowMs = 300_000
+const RETRY_LIMIT = 2
+const RETRY_WINDOW_MS = 300_000
 
 interface Failure {
   network: boolean
@@ -14,13 +14,13 @@ export const retryStarts = (retryTimestamps: readonly number[], now: number, fai
   if (!network || !advanced || paused || ended || reconnecting) {
     return null
   }
-  const recent = retryTimestamps.filter((start) => now - start < retryWindowMs)
-  return recent.length < retryLimit ? [...recent, now] : null
+  const recent = retryTimestamps.filter((start) => now - start < RETRY_WINDOW_MS)
+  return recent.length < RETRY_LIMIT ? [...recent, now] : null
 }
 
-export const recoveryDeadlineMs = 5000
+export const RECOVERY_DEADLINE_MS = 5000
 
-const seekToleranceMs = 50
+const SEEK_TOLERANCE_MS = 50
 
 export const recoveryProgress = (
   now: number,
@@ -35,7 +35,7 @@ export const recoveryProgress = (
   if (
     !playing ||
     anchor === null ||
-    Math.round(Math.abs(anchor - seconds) * 1000) > seekToleranceMs
+    Math.round(Math.abs(anchor - seconds) * 1000) > SEEK_TOLERANCE_MS
   ) {
     return 'pending'
   }

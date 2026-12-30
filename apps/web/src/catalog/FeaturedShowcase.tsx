@@ -8,6 +8,8 @@ import { TitleArt } from './TitleArt'
 import { getCuratedFeature } from './showcase'
 import styles from './FeaturedShowcase.module.css'
 
+const ROTATION_INTERVAL_MS = 8000
+
 interface BackdropProps {
   title: FeaturedTitle
 }
@@ -79,7 +81,7 @@ export const FeaturedShowcase = (props: FeaturedShowcaseProps) => {
     const schedule = () => {
       window.clearTimeout(timer)
       if (!document.hidden) {
-        timer = window.setTimeout(() => setIndex((index + 1) % count), 8000)
+        timer = window.setTimeout(() => setIndex((index + 1) % count), ROTATION_INTERVAL_MS)
       }
     }
     schedule()

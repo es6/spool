@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Dispatch } from 'react'
 import type { MediaReport } from './startup'
 import { assertNever } from './playbackState'
-import { recoveryDeadlineMs, recoveryProgress, retryStarts } from './recovery'
+import { RECOVERY_DEADLINE_MS, recoveryProgress, retryStarts } from './recovery'
 
 interface PlaybackOptions {
   attempt: number
@@ -83,12 +83,12 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
       seconds: video.currentTime,
       rate: video.playbackRate,
       anchor: null,
-      deadline: now + recoveryDeadlineMs,
+      deadline: now + RECOVERY_DEADLINE_MS,
       timer: window.setTimeout(() => {
         if (recovery.current === retry) {
           interrupt(performance.now())
         }
-      }, recoveryDeadlineMs),
+      }, RECOVERY_DEADLINE_MS),
     }
     recovery.current = retry
     setReconnecting(true)

@@ -5,6 +5,8 @@ import { artworkPath, backdropSchema } from './artwork'
 import { titleSchema } from './title'
 import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
 
+const FEATURED_TIMEOUT_MS = 8000
+
 const featuredTitle = titleSchema.extend({
   logoPath: artworkPath.nullable(),
   backdrop: backdropSchema.nullable(),
@@ -27,7 +29,7 @@ export const useFeatured = () => {
     const load = async () => {
       try {
         const response = await fetch('/api/catalog/featured', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(FEATURED_TIMEOUT_MS)]),
           redirect: 'error',
         })
         if (!response.ok) {
