@@ -1,6 +1,8 @@
 # Spool
 
-The first working piece is a local React player for **Umbra**, a silent 24-second eclipse animation. Start with [the preview](http://127.0.0.1:5173/) and select **Totality**. Open **Playback details** to see which source Chrome selected and how long it took to reach the first playing frame. Go back, reload and resume.
+Open [Home](http://127.0.0.1:5173/) to browse six featured titles with [TMDB configured](#featured-catalog). Movies and Series filter that selection. Open a poster or **More info** for a synopsis. Featured titles rotate every eight seconds unless paused or reduced motion is enabled.
+
+**Play sample** opens [Umbra](http://127.0.0.1:5173/umbra), a silent 24-second eclipse animation that works without TMDB. Select **Totality**. Open **Playback details** to see which source Chrome selected and how long it took to reach the first playing frame. Go back, reload and resume.
 
 **Startup** includes the wait for playback options and fallback. The time appears once a later frame confirms playback advanced. If timing is unavailable, you can still watch the clip. Back clears the display and Retry starts a new measurement.
 
@@ -35,7 +37,7 @@ Read-Host 'TMDB read token' -AsSecureString | ConvertFrom-SecureString |
     Set-Content -LiteralPath (Join-Path $folder 'tmdb.token') -Encoding Ascii -NoNewline
 ```
 
-Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. Health and Umbra work without a token. The web catalog and ratings are planned.
+Restart the API and [check featured titles](http://127.0.0.1:3817/api/catalog/featured). The server shares a complete response for 15 minutes. If a lookup fails, the remaining titles are available with `partial: true`. Incomplete results expire after 30 seconds. Missing configuration or no valid titles returns HTTP 503. The browser loads artwork from TMDB's image CDN. Catalog playback, ratings, search and viewing history are planned.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 

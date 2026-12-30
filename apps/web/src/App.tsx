@@ -22,10 +22,12 @@ export const App = () => {
     <main className={styles.page}>
       <header className={styles.header}>
         {playback.phase === 'idle' ? (
-          <picture>
-            <source media="(max-width: 680px)" srcSet="/brand/hub.svg" />
-            <img className={styles.brand} src="/brand/leader.svg" alt="Spool" />
-          </picture>
+          <a href="/" aria-label="Spool home">
+            <picture>
+              <source media="(max-width: 680px)" srcSet="/brand/hub.svg" />
+              <img className={styles.brand} src="/brand/leader.svg" alt="Spool" />
+            </picture>
+          </a>
         ) : (
           <Button variant="text" className={styles.back} onClick={returnToTitle}>
             <ArrowLeft size={21} /> Umbra

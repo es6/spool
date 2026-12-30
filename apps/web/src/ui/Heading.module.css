@@ -16,6 +16,10 @@
     font-size: 1.5rem;
     margin: 0.83em 0;
   }
+  .section {
+    font-size: clamp(1.3rem, 1.75vw, 2.3rem);
+    margin: 0 0 0.65em;
+  }
   @media (max-width: 760px) {
     .display {
       font-size: 76px;
