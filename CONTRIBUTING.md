@@ -47,7 +47,7 @@ docs/decisions/                short rationale for consequential changes
 
 Keep each PR focused on one behavior. Use 500 changed lines including deletions as a review target. When a larger diff keeps a change coherent, explain why and give reviewers a reading order. Disclose generated files separately and isolate large lockfile updates in their own commit.
 
-Run `.\web.ps1 check` from the root for Prettier, ESLint, strict TypeScript and the production build. Use `.\web.ps1 format` to apply Prettier and `.\web.ps1 lint` to run ESLint alone. Run `.\web.ps1 test` for playback or API changes.
+Run `.\web.ps1 check` from the root for Prettier, ESLint, Stylelint, strict TypeScript and the production build. Use `.\web.ps1 format` to apply Prettier and `.\web.ps1 lint` to run ESLint and Stylelint. Run `.\web.ps1 test` for playback or API changes.
 
 - Organize each feature around a user action. A playback request might cross `features/player/usePlayback.ts`, `src/playback/start.rs` and `src/playback/select.rs`. A small Rust feature can begin in one file with unit tests in a private test module.
 - Keep routes thin. Authorize resources on the server. Put selection and timing rules in deterministic functions. Pass time and normalized data explicitly. Keep SQL close to its feature and share the connection pool. Avoid generic repository layers and one trait for every type.
@@ -55,7 +55,7 @@ Run `.\web.ps1 check` from the root for Prettier, ESLint, strict TypeScript and 
 - Treat player state as explicit transitions such as resolving, starting, playing, buffering, recovering, ended and failed. Give every load an attempt ID. Abort stale requests and ignore a late response from the previous selection. Prefer the browser media clock over frequent React state updates.
 - Name values for what they represent and include units where relevant, such as `positionMs` or `sizeBytes`. Name booleans as conditions and functions for the result they return or the effect they cause. Prefer `invalidateStartupIfEnded` over `checkForEnd` when the check changes state.
 - Persist UTC timestamps separately from elapsed media time. Define timing-offset signs once. A positive subtitle offset delays display. Use stable error codes and a short remediation message, never raw provider errors.
-- Use TypeScript strict mode, ESLint and Prettier. Validate external payloads at runtime. Use Rust stable, rustfmt, Clippy and explicit errors at boundaries. Use Rust enums for mutually exclusive variants. Avoid panicking on recoverable failures. Explain any narrow lint suppression. Generate the TypeScript client from OpenAPI and never hand-edit generated files.
+- Use TypeScript strict mode, ESLint, Stylelint and Prettier. Validate external payloads at runtime. Use Rust stable, rustfmt, Clippy and explicit errors at boundaries. Use Rust enums for mutually exclusive variants. Avoid panicking on recoverable failures. Explain any narrow lint suppression. Generate the TypeScript client from OpenAPI and never hand-edit generated files.
 - Apply cancellation, deadlines and concurrency limits at every external operation. Terminate orphaned process trees. Retry only safe operations within an overall deadline. Avoid duplicate playback sessions when the user double-clicks.
 - Keep credentials, local databases, logs, captured traffic, viewing history and signed links outside the checkout. Git ignores `.local/` and the root `TRIALS.csv` for working notes and anonymized trials. Cloud sync can still copy ignored files. Store private machine reports outside synced folders.
 - Before publishing a branch, check the staged diff and commit author address. Use a GitHub noreply address for this repository if you want to keep your personal email private.
@@ -66,7 +66,7 @@ Run `.\web.ps1 check` from the root for Prettier, ESLint, strict TypeScript and 
 
 | Check | What it verifies | Local command from the root |
 |---|---|---|
-| Web build | Prettier, ESLint, strict TypeScript and the production bundle | `.\web.ps1 check` |
+| Web build | Prettier, ESLint, Stylelint, strict TypeScript and the production bundle | `.\web.ps1 check` |
 | Rust API | Formatting, Clippy with warnings denied and locked Cargo tests | `.\web.ps1 rust-check` |
 | Chrome playback | TypeScript tests and real Chrome journeys against the local Rust API and generated MP4 | `.\web.ps1 test` |
 
@@ -74,6 +74,7 @@ CI starts fresh servers and rejects focused, skipped or flaky tests. Local runs 
 
 ### Frontend conventions
 
+- Use UPPER_SNAKE_CASE for fixed numeric configuration at module scope in application code, such as `MAX_QUERY_LENGTH` and `SEARCH_DEBOUNCE_MS`.
 - Use `const` arrows for named functions and components. Keep generators as `function*`. Prefer named props interfaces. Move destructuring into the body when it makes the signature hard to scan. Use braces for control flow and prefer the positive case first in simple ternaries. Avoid nesting and side effects in ternaries.
 - Prefer clearer names and simpler control flow before adding a comment. Keep comments for external constraints or surprising behavior a future edit could break.
 - Start work caused by a click in the event handler. Give one hook ownership of a request and its cancellation. Use effects for lifecycle cleanup and synchronization with external systems. Keep reducers pure.

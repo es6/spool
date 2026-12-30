@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withApiTimeout } from './apiTimeout'
 
 const videoPath = z.string().regex(/^\/fixture\/[\w-]+\.mp4$/)
 export const planSchema = z
@@ -16,7 +17,7 @@ export const getPlaybackPlan = async (
   signal: AbortSignal,
 ): Promise<PlaybackPlan> => {
   const response = await fetch('/api/playback/' + encodeURIComponent(title), {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    signal: withApiTimeout(signal),
     cache: 'no-store',
   })
   if (!response.ok) {

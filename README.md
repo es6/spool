@@ -12,7 +12,7 @@ After a confirmed start, **Buffering** counts waits, including any wait in progr
 
 In two PowerShell terminals at the project root, run `.\web.ps1 api` for Rust and `.\web.ps1` for React. Leave both running and use Ctrl+C to stop each. Restart the API after editing Rust. The launcher uses the current user's Rust installation and chooses a compatible Node installation without changing your system PATH.
 
-Run `.\web.ps1 check` for formatting, ESLint, TypeScript and bundling. Run `.\web.ps1 test` for the focused TypeScript checks and Chrome journeys. Playwright can start both servers or reuse them if already running.
+Run `.\web.ps1 check` for formatting, ESLint, Stylelint, TypeScript and bundling. Run `.\web.ps1 test` for the focused TypeScript checks and Chrome journeys. Playwright can start both servers or reuse them if already running.
 
 On a fresh machine use Rust stable, Node 24 with npm, Chrome and FFmpeg with libx264. Set `FFMPEG_PATH` to the executable if needed. Run `cargo run --locked` from `apps/server`. In `apps/web`, run `npm ci` once, then `npm run dev`, `npm run build` or `npm test`. The Vite development and preview servers generate the sample at startup, read it into memory and remove the temporary files. The static bundle alone has no video endpoint.
 

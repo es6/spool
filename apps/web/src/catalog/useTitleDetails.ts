@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { withApiTimeout } from '../apiTimeout'
 import { titleKey, titleSchema, type Title } from './title'
 
 const externalIds = titleSchema.pick({ titleType: true, tmdbId: true, imdbId: true })
@@ -25,7 +26,7 @@ export const useTitleDetails = (featured: Title[]) => {
 
     const controller = new AbortController()
     pending.current = controller
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
+    const signal = withApiTimeout(controller.signal)
     const { titleType, tmdbId } = title
     try {
       const response = await fetch(`/api/catalog/${titleType}/${tmdbId}/external-ids`, {

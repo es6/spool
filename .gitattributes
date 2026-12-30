@@ -1,2 +1,10 @@
 apps/server/Cargo.lock linguist-generated=true
 apps/web/package-lock.json linguist-generated=true
+
+# Keep Prettier inputs consistent on Windows and in CI.
+apps/web/src/**/*.ts text eol=lf
+apps/web/src/**/*.tsx text eol=lf
+apps/web/src/**/*.css text eol=lf
+apps/web/src/**/*.md text eol=lf
+apps/web/tests/**/*.ts text eol=lf
+apps/web/tests/**/*.tsx text eol=lf
