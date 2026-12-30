@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 
+import { withApiTimeout } from '../apiTimeout'
 import { artworkPath, backdropSchema } from './artwork'
 import { titleSchema } from './title'
 import { parseCatalogFailure, type CatalogFailure } from './catalogFailure'
-
-const FEATURED_TIMEOUT_MS = 8000
 
 const featuredTitle = titleSchema.extend({
   logoPath: artworkPath.nullable(),
@@ -29,7 +28,7 @@ export const useFeatured = () => {
     const load = async () => {
       try {
         const response = await fetch('/api/catalog/featured', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(FEATURED_TIMEOUT_MS)]),
+          signal: withApiTimeout(controller.signal),
           redirect: 'error',
         })
         if (!response.ok) {
