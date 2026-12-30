@@ -133,6 +133,25 @@ Count every outcome. Start by retaining all redacted failed traces and a small s
 
 ## Review checklist for each change
 
+Review the diff against its actual base, even when CI passes. For a large PR, do a preliminary review before handoff. Lead with concrete findings and the smallest set of files and lines worth reading. Separate new behavior, moved code, tests and generated changes. For a stack, identify the commit reviewed and distinguish fixes in later PRs. After revisions, link the incremental diff so reviewers can focus on what changed.
+
+Explain what the code does before proposing an edit. Treat a question as a request for an explanation. If the existing approach is sound, say why. If the evidence changes your assessment, explain what you found. Separate correctness issues from optional cleanup and keep unrelated work out of the PR.
+
+### Questions to ask while reading the diff
+
+| Area | Review questions |
+| --- | --- |
+| Abstractions | What concrete responsibility does this helper, interface, component or file own? Would keeping the code local make the behavior easier to follow? |
+| Naming and comments | Do names convey intent, units and ownership? Does a comment explain a constraint or a failure someone could reintroduce? Could a type or lint rule catch a repeated mistake? |
+| React | Does this need an effect, or can it run during render or in an event handler? Which dependencies rerun it? Who clears timers, removes listeners, cancels requests and ignores stale responses on a new selection or unmount? |
+| CSS and shared UI | Can existing tokens, controls or semantic HTML cover this case? Do selectors stay local? Check keyboard focus, narrow screens and missing content. |
+| Rust | Who owns the value, who borrows it and where is a copy needed? What do `None`, `Err` and `?` do to this caller? Use a TypeScript or Java comparison to explain unfamiliar syntax. |
+| Tests | Which regression does each case catch? Can a smaller test prove it? Does the test wait for an observable event or depend on how fast the runner happens to be? |
+
+If a failed check passes on the same commit, investigate the discrepancy. Preserve the failure evidence, reproduce the timing or input when possible, and verify that a real failure still breaks the test. Report any uncertainty. A green rerun alone does not establish a fix.
+
+### Handoff
+
 1. What can I do now that I could not do before? What stays the same?
 2. Which file owns the rule? Can I understand it without learning a provider's API?
 3. What happens on slow internet, no subtitles, cancellation, a second click or a server restart?
