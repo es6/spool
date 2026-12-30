@@ -18,7 +18,7 @@ Read [the run instructions](README.md) and the relevant sections of [the archite
 ## Review workflow
 
 - Keep one behavior per PR. Aim for 500 changed lines including deletions when practical. Keep cohesive changes together and explain larger diffs. Report the raw total and isolate generated changes. Leave merging to the reviewer unless asked.
-- When answering review questions, explain the current code before recommending a change. Use TypeScript or Java comparisons for unfamiliar Rust concepts. Include the failure a test protects against. Avoid unrelated rewrites.
+- Use the [review checklist](CONTRIBUTING.md#review-checklist-for-each-change) before handoff. Explain the current code before recommending a change. Use TypeScript or Java comparisons for unfamiliar Rust concepts. Include the failure a test protects against. Avoid unrelated rewrites.
 - For explanations, use simple UML-style diagrams in Mermaid. Show one scenario per diagram. Separate the normal path from recovery when arrows would cross. Avoid ASCII diagrams.
 - Include the [frontend conventions](CONTRIBUTING.md#frontend-conventions) in web briefs. Review readability, test design and correctness. Prefer a type, test or lint rule to another instruction here.
 - Prefer GPT-6.3 Astra High for architecture, teaching and orchestration. For delegated frontend work use GPT-6.3 Astra Low for implementation and Claude Opus 5.6 High for independent review. For substantial changes use separate fresh Opus High sessions for correctness and maintainability. Verify model and effort in T3 and report unavailable choices.
