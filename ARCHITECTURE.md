@@ -32,7 +32,7 @@ A concrete Rust lesson is cancellation. When the user leaves a title, dropping t
 
 ### Player controls and state ownership
 
-Keep the HTML video element as the authority for position, buffering, playback rate and timed cues. The preview uses its native controls. Build the branded timeline, chapter navigation, caption and audio menus around that same element. Keep native controls available until keyboard, touch, focus, fullscreen and caption behavior work on the target devices.
+The [Umbra player](apps/web/src/Player.tsx) keeps one HTML video element through source selection and recovery. It owns playback position, buffered ranges, volume, rate and timed cues. [Player C](apps/web/src/player/Controls.tsx) displays those values and sends commands to that element. Dragging previews a time locally until release. The custom caption display reads the hidden English track. Browsers without VTTCue or pointer capture keep native controls.
 
 The player and details dialog share a local reducer. Play and Retry start a fresh attempt. Back cancels the lookup, returns delivery to idle and restores title focus. Reject results from older attempts even if both lookups are in the same phase. Metadata identifies a selected source. Verify actual playback separately with advancing media time. A failed source candidate during selection and a fatal error on the video after selection require different handling.
 
@@ -42,7 +42,7 @@ Revisit Redux Toolkit if independent screens need to coordinate frequent client-
 
 **Shared UI.** The title, playback details and retry screens use the same button and heading components. CSS custom properties define shared colors, typography, focus treatment and control sizes. Keep layout and artwork in the screen’s CSS Module. Choose the heading level for the document outline and its appearance separately. Ordinary buttons default to `type="button"`. The close control explicitly submits the native dialog form so the browser can restore focus to its opener.
 
-See [component responsibilities](DESIGN.md#components) and [next engineering work](ROADMAP.md#next-engineering-work). Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. Build the slider with the custom player controls milestone.
+See [component responsibilities](DESIGN.md#components) and [next engineering work](ROADMAP.md#next-engineering-work). Keep semantic elements such as `main`, `section`, `footer`, `picture` and `source` native. Promote a feature component into shared UI when another screen needs its visual or accessibility rules. The seek and volume sliders use native range inputs with player-specific styles.
 
 **Startup timing.** Play and Retry start the clock before lookup and source fallback. A video frame callback supplies the first playing frame's presentation timestamp. A later frame must advance in media time to confirm it. Skip still frames while paused or seeking to the requested position. A manual seek, pause, tab visibility change or completion before confirmation makes the timing unavailable. A failure after a confirmed start belongs to interruption tracking.
 

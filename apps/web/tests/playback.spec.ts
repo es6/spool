@@ -19,13 +19,14 @@ const expectCue = async (page: Page, time: number, text: string) => {
     .poll(() =>
       player.evaluate((video: HTMLVideoElement) => {
         const track = video.textTracks[0]
-        if (track?.mode !== 'showing' || track.language !== 'en') {
+        if (track?.mode !== 'hidden' || track.language !== 'en') {
           return null
         }
         return (track.activeCues?.[0] as VTTCue | undefined)?.text
       }),
     )
     .toBe(text)
+  await expect(page.getByText(text, { exact: true })).toBeVisible()
 }
 
 test.beforeEach(async ({ page }) => {

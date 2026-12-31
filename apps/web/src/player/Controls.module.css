@@ -63,6 +63,33 @@
   width: clamp(18px, 1.9vw, 30px);
   height: auto;
 }
+.back {
+  font-size: clamp(16px, 2vw, 32px);
+  font-weight: 700;
+  gap: 1vw;
+}
+.diagnostics {
+  position: absolute;
+  top: var(--top);
+  right: calc(var(--edge) + 2 * var(--size));
+  z-index: 1;
+}
+main:has(.controls[data-idle='true']) .diagnostics {
+  opacity: 0;
+  pointer-events: none;
+}
+.diagnostics > button {
+  min-width: var(--size);
+  min-height: var(--size);
+
+  width: var(--size);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.diagnostics > button span {
+  display: none;
+}
 .sheet {
   position: absolute;
   right: 0;
@@ -271,6 +298,13 @@
   .sheet {
     top: calc(100% + 4px);
   }
+}
+
+video:has(+ .controls):focus {
+  outline: none;
+}
+video:has(+ .controls[data-idle='true']) {
+  cursor: none;
 }
 .track input {
   appearance: none;
