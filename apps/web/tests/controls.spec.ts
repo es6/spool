@@ -37,6 +37,21 @@ test('transport controls keep the same video and display the cue at the committe
   expect(await video.evaluate((v, first) => v === first, original)).toBe(true)
 })
 
+test('captions stay on the picture when the player is letterboxed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await start(page)
+  const cue = page.locator('[data-lines]')
+  await expect(cue).toHaveCSS('font-size', '32px')
+  await expect(cue).toHaveCSS('font-weight', '700')
+  await expect(cue).toHaveCSS('text-shadow', 'rgb(0, 0, 0) 0px 0px 7px')
+  await expect(cue).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(cue).toHaveCSS('font-size', '14px')
+  // The 180px picture ends at y=374. Keep the last line 18px above it.
+  await expect(cue).toHaveCSS('bottom', '212px')
+})
+
 test('caption choice survives Back and the menu restores focus', async ({ page }) => {
   const video = await start(page)
   await page.getByRole('button', { name: 'Pause' }).click()

@@ -317,30 +317,30 @@ main:has(.controls[data-idle='true']) .diagnostics {
   border-radius: 5px;
 }
 .words {
+  /* Umbra is 16:9. Keep captions inside the picture, even when letterboxed. */
+  --picture-width: min(100vw, 100svh * 16 / 9);
+  --picture-height: calc(var(--picture-width) * 9 / 16);
+  --cue-bottom: calc(50% - var(--picture-height) * 0.4);
+  --controls-gap: 5vh;
   position: absolute;
-  bottom: calc(var(--bottom) + var(--row) + var(--rail) + 5vh);
+  bottom: max(var(--cue-bottom), var(--bottom) + var(--row) + var(--rail) + var(--controls-gap));
   left: 50%;
   transform: translateX(-50%);
-  width: 88%;
+  width: calc(var(--picture-width) * 0.88);
   color: white;
-  font-size: clamp(16px, 2.32vw, 43px);
-  font-weight: 550;
-  line-height: 1.32;
+  font-family: 'Netflix Sans', 'DM Sans Variable', Arial, sans-serif;
+  font-size: max(14px, round(down, var(--picture-width) / 40, 1px));
+  font-weight: 700;
+  line-height: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px 4px black;
-}
-.words span {
-  box-decoration-break: clone;
-  background: #080706a6;
-  padding: 0 0.3em;
-  border-radius: 4px;
+  text-shadow: 0 0 7px black;
 }
 .words[data-lines='2'] {
   max-width: 18em;
 }
 .words[data-idle='true'] {
-  bottom: 7vh;
+  bottom: var(--cue-bottom);
 }
 .controls[data-idle='true'] :is(.top, .preferences, .bottom),
 .controls[data-idle='true']::before {
@@ -408,8 +408,7 @@ main:has(.controls[data-idle='true']) .diagnostics {
     width: min(14vw, 70px);
   }
   .words {
-    font-size: clamp(14px, 3.5vw, 18px);
-    bottom: calc(var(--bottom) + var(--rail) + var(--row) + 3vh);
+    --controls-gap: 3vh;
   }
   .sheet {
     top: calc(100% + 4px);

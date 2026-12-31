@@ -89,7 +89,7 @@ export const Preferences = ({ video, lines, onLines, captionError, idle }: Prefe
     <>
       {available && lines > 0 && cue && (
         <div className={styles.words} data-lines={lines} data-idle={idle}>
-          <span>{cue}</span>
+          {cue}
         </div>
       )}
       <div
