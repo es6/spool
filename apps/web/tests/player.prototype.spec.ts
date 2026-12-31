@@ -138,12 +138,13 @@ test('pressing the volume thumb does not tint the rail', async ({ page }) => {
   if (!box) {
     throw new Error('Volume slider is hidden')
   }
-  // A fractional left edge can include the speaker's hover background in the crop.
+  // At 50%, sample the solid fill through the middle of the thumb. Chrome
+  // can rasterize the rounded edges differently even when the color is unchanged.
   const clip = {
-    x: Math.ceil(box.x),
-    y: Math.round(box.y + box.height / 2) - 6,
-    width: Math.floor(box.width) - 1,
-    height: 12,
+    x: Math.ceil(box.x) + 4,
+    y: Math.round(box.y + box.height / 2) - 1,
+    width: Math.floor(box.width / 2) - 1,
+    height: 1,
   }
   const resting = await page.screenshot({ clip })
   await page.mouse.down()
