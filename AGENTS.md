@@ -15,6 +15,10 @@ Read [the run instructions](README.md) and the relevant sections of [the archite
 - Test startup failures separately from failures after the first frame. For recovery, check playback advances from the intended position, the edition stays the same and captions follow the media clock. Exclude intentional pauses and seeks from stall metrics.
 - Use controlled media and failures. Report the device, network and sample size behind performance claims. Keep credentials, signed URLs and viewing history out of logs.
 
+## Frontend verification loop
+
+Immediately after implementing a web change, run `.\web.ps1 check`. The last step drives Chrome. Exercise the changed flow at desktop and phone widths, including hover, keyboard focus, pressed and failure states. Compare it with the approved prototype and add a repeatable check for any uncovered regression. Inspect failure screenshots in `apps/web/test-results`, fix the implementation and repeat the check until the journeys pass and the rendered comparison is clean. Keep the approved reference fixed. If the design is ambiguous or verification is blocked, report the exact gap.
+
 ## Review workflow
 
 - Keep one behavior per PR. Aim for 500 changed lines including deletions when practical. Keep cohesive changes together and explain larger diffs. Report the raw total and isolate generated changes. Leave merging to the reviewer unless asked.

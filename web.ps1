@@ -65,6 +65,8 @@ $runtime = $candidates | Where-Object {
 if (-not $runtime) { throw 'Use Node 24 or newer, or Node 22.18+ on the 22.x line.' }
 
 $originalPath = $env:Path
+$originalApiPort = $env:SPOOL_API_PORT
+$originalWebPort = $env:SPOOL_WEB_PORT
 Push-Location -LiteralPath (Join-Path $PSScriptRoot 'apps/web')
 try {
     $env:Path = "$(Split-Path -Parent $runtime);$HOME\.cargo\bin;$originalPath"
@@ -78,12 +80,28 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Web setup failed.' }
         return
     }
-    $steps = if ($Task -eq 'check') { 'format:check', 'lint', 'build' } else { $Task }
+    $steps = if ($Task -eq 'check') { 'format:check', 'lint', 'build', 'test:ui' } else { $Task }
     foreach ($step in $steps) {
+        if ($step -in @('test:ui', 'test')) {
+            # Reserve both ports together. Playwright must fail if another checkout takes either.
+            $apiSocket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+            $webSocket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+            try {
+                $apiSocket.Start()
+                $webSocket.Start()
+                $env:SPOOL_API_PORT = $apiSocket.LocalEndpoint.Port
+                $env:SPOOL_WEB_PORT = $webSocket.LocalEndpoint.Port
+            } finally {
+                $webSocket.Stop()
+                $apiSocket.Stop()
+            }
+        }
         & $runtime $npm run $step
         if ($LASTEXITCODE -ne 0) { throw "Web task $step failed." }
     }
 } finally {
+    $env:SPOOL_API_PORT = $originalApiPort
+    $env:SPOOL_WEB_PORT = $originalWebPort
     $env:Path = $originalPath
     Pop-Location
 }

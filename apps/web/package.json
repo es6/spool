@@ -12,7 +12,8 @@
     "lint": "eslint src tests preview vite.config.ts playwright.config.ts --max-warnings 0 && stylelint \"src/**/*.css\"",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:ui": "playwright test --output=test-results/frontend prototype.spec.ts controls.spec.ts home.spec.ts search.spec.ts --forbid-only --fail-on-flaky-tests"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "6.0.0",
