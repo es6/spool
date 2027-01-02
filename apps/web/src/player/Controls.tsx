@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { CaptionLines } from './mediaCommands'
+import type { CSSProperties } from 'react'
 import {
   ArrowLeft,
   Maximize,
@@ -93,6 +94,7 @@ export const Controls = ({
               type="range"
               aria-label="Volume"
               className={styles.volume}
+              style={{ '--level': volumePercent + '%' } as CSSProperties}
               value={volumePercent}
               onPointerDown={() => {
                 restorePercent.current = video.volume * 100

@@ -31,8 +31,7 @@
 .preferences,
 .bar,
 .transport,
-.sound,
-.sheet {
+.sound {
   display: flex;
   align-items: center;
 }
@@ -55,6 +54,11 @@
   min-height: var(--player-control-size);
   pointer-events: auto;
 }
+.controls button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
 .controls button:hover,
 .controls button[aria-expanded='true'] {
   background: #ffffff20;
@@ -67,7 +71,9 @@
 .back {
   font-size: clamp(16px, 2vw, 32px);
   font-weight: 700;
-  gap: 1vw;
+  gap: clamp(8px, 1vw, 16px);
+  padding-inline: 0.5em 0.65em;
+  margin-left: -0.5em;
 }
 .diagnostics {
   position: absolute;
@@ -82,11 +88,19 @@ main:has(.controls[data-idle='true']) .diagnostics {
 .diagnostics > button {
   min-width: var(--player-control-size);
   min-height: var(--player-control-size);
-
+  border-radius: 8px;
   width: var(--player-control-size);
   padding: 0;
   border: 0;
   background: none;
+}
+.diagnostics > button:hover,
+.diagnostics > button:focus-visible {
+  background: #ffffff20;
+}
+.diagnostics > button svg {
+  width: clamp(18px, 1.9vw, 30px);
+  height: auto;
 }
 .diagnostics > button span {
   display: none;
@@ -98,13 +112,58 @@ main:has(.controls[data-idle='true']) .diagnostics {
   background: #1b1919f2;
   box-shadow: 0 4px 14px #0004;
   border-radius: 11px;
+  --speed-width: 52px;
+  --caption-widths: 48px 76px 80px;
+  --option-height: 38px;
+  display: grid;
+  grid-template-columns: var(--caption-widths);
   padding: 5px;
-  font-size: clamp(12px, 1.1vw, 16px);
+  gap: 4px;
+  font:
+    500 14px/1.35 'DM Sans Variable',
+    sans-serif;
   white-space: nowrap;
 }
 .sheet button {
-  padding: 0 clamp(6px, 1vw, 18px);
-  min-height: 38px;
+  min-width: 0;
+  min-height: var(--option-height);
+  padding: 0;
+  border-radius: 7px;
+  font-weight: inherit;
+}
+.sheet button[aria-pressed='false']:hover {
+  background: #ffffff1a;
+}
+.sheet[data-menu='speed'] {
+  grid-template-columns: repeat(5, var(--speed-width));
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 800px), (max-height: 380px) {
+  .sheet {
+    --speed-width: 44px;
+    --caption-widths: 38px 60px 66px;
+    --option-height: 36px;
+    font-size: 12px;
+  }
+}
+.controls button:focus-visible,
+.diagnostics > button:focus-visible,
+.volume:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.preferences > button:focus-visible,
+.diagnostics > button:focus-visible {
+  position: relative;
+  outline: none;
+}
+.preferences > button:focus-visible::after,
+.diagnostics > button:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: clamp(2px, calc((var(--player-control-size) - 38px) / 2), 8px);
+  border: 2px solid var(--color-accent);
+  border-radius: 8px;
 }
 .sheet button[aria-pressed='true'] {
   background: #fffaf4;
@@ -147,48 +206,76 @@ main:has(.controls[data-idle='true']) .diagnostics {
 }
 .volume {
   margin: 0;
-  accent-color: #fffaf4;
   touch-action: none;
   cursor: pointer;
+  appearance: none;
+  background: transparent;
+  color: #fffaf4;
   width: clamp(48px, 10vw, 144px);
   height: 32px;
   display: none;
 }
-.volume:focus-visible {
-  outline: var(--focus-ring);
+.volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 6px;
+  background: linear-gradient(to right, currentColor var(--level), #fff5 var(--level));
+}
+.volume::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 1px 4px #0006;
+}
+.volume::-moz-range-track {
+  height: 4px;
+  background: #fff5;
+}
+.volume::-moz-range-progress {
+  height: 4px;
+  background: currentColor;
+}
+.volume::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  background: currentColor;
 }
 .sound:hover .volume,
 .sound:focus-within .volume {
   display: block;
 }
 .words {
+  /* Umbra is 16:9. Keep captions inside the picture, even when letterboxed. */
+  --picture-width: min(100vw, 100svh * 16 / 9);
+  --picture-height: calc(var(--picture-width) * 9 / 16);
+  --cue-bottom: calc(50% - var(--picture-height) * 0.4);
+  --controls-gap: max(5vh, var(--preview-height) + 4px);
   position: absolute;
-  bottom: calc(
+  bottom: max(
+    var(--cue-bottom),
     var(--player-bottom-inset) + var(--transport-height) + var(--timeline-height) +
-      max(5vh, var(--preview-height) + 4px)
+      var(--controls-gap)
   );
   left: 50%;
   transform: translateX(-50%);
-  width: 88%;
+  width: calc(var(--picture-width) * 0.88);
   color: white;
-  font-size: clamp(16px, 2.32vw, 43px);
-  font-weight: 550;
-  line-height: 1.32;
+  font-family: 'Netflix Sans', 'DM Sans Variable', Arial, sans-serif;
+  font-size: max(14px, round(down, var(--picture-width) / 40, 1px));
+  font-weight: 700;
+  line-height: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px 4px black;
-}
-.words span {
-  box-decoration-break: clone;
-  background: #080706a6;
-  padding: 0 0.3em;
-  border-radius: 4px;
+  text-shadow: 0 0 7px black;
 }
 .words[data-lines='2'] {
   max-width: 18em;
 }
 .words[data-idle='true'] {
-  bottom: 7vh;
+  bottom: var(--cue-bottom);
 }
 .controls[data-idle='true'] :is(.top, .preferences, .bottom),
 .controls[data-idle='true']::before {
@@ -198,15 +285,45 @@ main:has(.controls[data-idle='true']) .diagnostics {
 .controls[data-idle='true'] button {
   pointer-events: none;
 }
+.loading {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .loading,
+  .sheet,
+  .preferences,
+  .bottom,
+  .diagnostics {
+    animation: appear var(--motion-enter);
+  }
+  .loading svg {
+    animation: spin 1s linear infinite;
+  }
+  .diagnostics,
   .top,
   .preferences,
   .bottom,
   .controls::before {
-    transition: opacity 0.16s;
+    transition: opacity var(--motion-control);
   }
   .words {
-    transition: bottom 0.16s;
+    transition: bottom var(--motion-control);
   }
 }
 @media (max-width: 580px), (max-height: 420px) {
@@ -226,11 +343,7 @@ main:has(.controls[data-idle='true']) .diagnostics {
     width: min(14vw, 70px);
   }
   .words {
-    font-size: clamp(14px, 3.5vw, 18px);
-    bottom: calc(
-      var(--player-bottom-inset) + var(--timeline-height) + var(--transport-height) +
-        max(3vh, var(--preview-height) + 4px)
-    );
+    --controls-gap: max(3vh, var(--preview-height) + 4px);
   }
   .sheet {
     top: calc(100% + 4px);

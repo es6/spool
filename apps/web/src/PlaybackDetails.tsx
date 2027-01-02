@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { Activity, X } from 'lucide-react'
+import { Info, X } from 'lucide-react'
 import type { Buffering } from './buffering'
 import type { Startup } from './startup'
 import type { PlaybackState, Source } from './playbackState'
@@ -38,7 +38,7 @@ const startupLabels: Record<StaticStartupStatus, string> = {
 
 const startupLabel = (startup: Startup) => {
   if (startup.status === 'started') {
-    return Math.round(startup.firstFrameMs) + ' ms to first playing frame'
+    return Math.round(startup.firstFrameMs) + ' ms to first frame'
   }
   return startupLabels[startup.status]
 }
@@ -65,24 +65,30 @@ export const PlaybackDetails = ({ playback, startup, buffering }: PlaybackDetail
         variant="secondary"
         className={styles.details}
         aria-label="Playback details"
+        title="Playback details"
         onClick={() => details.current?.showModal()}
       >
-        <Activity size={18} /> <span>Playback details</span>
+        <Info size={20} aria-hidden="true" /> <span>Playback details</span>
       </Button>
 
       <dialog ref={details} className={styles.panel} aria-label="Playback details">
-        <form method="dialog">
-          <IconButton type="submit" aria-label="Close details" icon={X} />
-        </form>
-        <Heading as="h2" variant="panel">
-          Playback details
-        </Heading>
-        <p>
-          This local preview deliberately tries a broken source first. The browser can switch to a
-          second copy of the same clip.
-        </p>
+        <header>
+          <Heading as="h2" variant="panel">
+            Playback details
+          </Heading>
+          <form method="dialog">
+            <IconButton type="submit" aria-label="Close details" icon={X} />
+          </form>
+        </header>
+        <div className={styles.film}>
+          <img src="/fixture/poster.jpg" alt="" />
+          <div>
+            <strong>Umbra</strong>
+            <span>720p · H.264 · 24 fps</span>
+          </div>
+        </div>
         <dl>
-          <DetailRow label="Delivery" announce>
+          <DetailRow label="Source" announce>
             {labels[delivery]}
             {playback.phase === 'interrupted' && ' (playback interrupted)'}
           </DetailRow>
@@ -90,18 +96,22 @@ export const PlaybackDetails = ({ playback, startup, buffering }: PlaybackDetail
             <DetailRow label="Startup">{startupLabel(startup)}</DetailRow>
           )}
           {buffering && (
+            <DetailRow label="Buffering" announce>
+              {buffering.count} {buffering.count === 1 ? 'wait' : 'waits'}
+              {buffering.phase === 'waiting' && ' · active'}
+            </DetailRow>
+          )}
+          {buffering && buffering.count > 0 && (
             <>
-              <DetailRow label="Buffering" announce>
-                {buffering.count} {buffering.count === 1 ? 'wait' : 'waits'}
-                {buffering.phase === 'waiting' && ' · active'}
-              </DetailRow>
               <DetailRow label="Total wait">{Math.round(buffering.totalMs)} ms</DetailRow>
               <DetailRow label="Longest wait">{Math.round(buffering.longestMs)} ms</DetailRow>
             </>
           )}
-          <DetailRow label="Format">720p · H.264 · 24 fps</DetailRow>
-          <DetailRow label="Captions">English · WebVTT</DetailRow>
-          <DetailRow label="Resume point">This browser only</DetailRow>
+        </dl>
+        <dl>
+          <DetailRow label="Audio">Silent</DetailRow>
+          <DetailRow label="Caption track">English · WebVTT</DetailRow>
+          <DetailRow label="Progress">This browser only</DetailRow>
         </dl>
       </dialog>
     </>

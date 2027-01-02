@@ -89,7 +89,7 @@ export const Preferences = ({ video, lines, onLines, captionError, idle }: Prefe
     <>
       {available && lines > 0 && cue && (
         <div className={styles.words} data-lines={lines} data-idle={idle}>
-          <span>{cue}</span>
+          {cue}
         </div>
       )}
       <div
@@ -137,6 +137,7 @@ export const Preferences = ({ video, lines, onLines, captionError, idle }: Prefe
             role="group"
             aria-label={english ? 'Caption display' : 'Speed'}
             className={styles.sheet}
+            data-menu={menu}
           >
             {english
               ? ([0, 1, 2] as const).map((index) => (

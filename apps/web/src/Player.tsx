@@ -1,6 +1,8 @@
 import type { CaptionLines } from './player/mediaCommands'
 import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch } from 'react'
+import { ArrowLeft, LoaderCircle } from 'lucide-react'
+import controls from './player/Controls.module.css'
 import { Controls } from './player/Controls'
 import type { BufferReport } from './buffering'
 import { observeStartup } from './observeStartup'
@@ -28,11 +30,7 @@ interface PlayerProps extends SharedPlayerProps {
 export const Player = ({ state, onRetry, onBack, ...videoProps }: PlayerProps) => {
   switch (state.phase) {
     case 'resolving':
-      return (
-        <section className={styles.viewer} role="status">
-          Loading playback options…
-        </section>
-      )
+      return <LoadingPlayer onBack={onBack} />
     case 'plan-error':
       return <PlaybackError message="Could not load playback options." onAction={onRetry} />
     case 'source-error':
@@ -51,6 +49,36 @@ export const Player = ({ state, onRetry, onBack, ...videoProps }: PlayerProps) =
     default:
       return assertNever(state)
   }
+}
+
+const LoadingStatus = () => {
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaiting(true), 350)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return waiting ? (
+    <div role="status" className={controls.loading}>
+      <LoaderCircle aria-hidden="true" /> Loading video…
+    </div>
+  ) : null
+}
+
+const LoadingPlayer = ({ onBack }: Pick<PlayerProps, 'onBack'>) => {
+  return (
+    <section className={styles.viewer} aria-label="Video player">
+      {SUPPORTS_CUSTOM_CONTROLS && (
+        <div className={controls.controls}>
+          <div className={controls.top}>
+            <Button className={controls.back} onClick={onBack} aria-label="Back to Umbra">
+              <ArrowLeft /> Umbra
+            </Button>
+          </div>
+        </div>
+      )}
+      <LoadingStatus />
+    </section>
+  )
 }
 
 interface PlaybackErrorProps {
@@ -85,6 +113,7 @@ const NOTICE_DURATION_MS = 4000
 
 const Video = (props: VideoProps) => {
   const { attempt, startSeconds, phase, plan, lines, report } = props
+  const [waiting, setWaiting] = useState(true)
   const [captionError, setCaptionError] = useState(false)
   const playback = usePlaybackRecovery(props)
   const [notice, setNotice] = useState<{ source: 'playback' | 'fullscreen'; message: string }>()
@@ -157,23 +186,35 @@ const Video = (props: VideoProps) => {
         onLoadedMetadata={(event) => selectSource(event.currentTarget, plan.backup)}
         onTimeUpdate={(event) => playback.recordProgress(event.currentTarget)}
         onWaiting={({ currentTarget: video, timeStamp }) => {
+          if (!video.paused || video.seeking) {
+            setWaiting(video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)
+          }
           if (isPlaybackExpectedToAdvance(video)) {
             reportBuffering('waiting', timeStamp)
           }
         }}
+        onCanPlay={() => setWaiting(false)}
         onPlaying={({ timeStamp }) => {
           reportNotice('playback')
+          setWaiting(false)
           reportBuffering('playing', timeStamp)
         }}
         onPause={({ currentTarget, timeStamp }) => {
+          setWaiting(false)
           playback.handlePause(currentTarget)
           reportBuffering('interrupt', timeStamp)
         }}
         onSeeking={({ currentTarget, timeStamp }) => {
+          setWaiting(currentTarget.readyState < HTMLMediaElement.HAVE_CURRENT_DATA)
           playback.handleSeeking(currentTarget)
           reportBuffering('interrupt', timeStamp)
         }}
-        onSeeked={({ currentTarget }) => playback.handleSeeked(currentTarget)}
+        onSeeked={({ currentTarget }) => {
+          setWaiting(
+            !currentTarget.paused && currentTarget.readyState < HTMLMediaElement.HAVE_FUTURE_DATA,
+          )
+          playback.handleSeeked(currentTarget)
+        }}
         onEnded={({ currentTarget: video, timeStamp }) => {
           if (video.ended) {
             reportBuffering('interrupt', timeStamp)
@@ -221,6 +262,7 @@ const Video = (props: VideoProps) => {
           }}
         />
       )}
+      {media && waiting && !playback.reconnecting && <LoadingStatus />}
       <div className={styles.messages}>
         {notice && <span role="alert">{notice.message}</span>}
         {playback.reconnecting && <span role="status">Reconnecting…</span>}

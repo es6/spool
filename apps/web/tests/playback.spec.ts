@@ -70,7 +70,7 @@ test('a bogus 200 response falls back to playable video with timed English capti
   const dialog = page.getByRole('dialog')
   await details.click()
   await expect(dialog).toContainText('Backup selected')
-  await expect(dialog).toContainText(/\d+ ms to first playing frame/)
+  await expect(dialog).toContainText(/\d+ ms to first frame/)
   await page.keyboard.press('Escape')
 
   // Pause before seeking so the timing assertions don't depend on CI speed.
@@ -115,7 +115,7 @@ test('retry starts at the requested chapter after both sources fail', async ({ p
   await expectPlaying(page, 12)
   await details.click()
   await expect(dialog).toContainText('Backup selected')
-  await expect(dialog).toContainText(/\d+ ms to first playing frame/)
+  await expect(dialog).toContainText(/\d+ ms to first frame/)
 })
 
 test('an invalid playback plan can be retried against the real API', async ({ page }) => {
@@ -211,7 +211,7 @@ test('startup includes the time spent waiting for the playback plan', async ({ p
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await page.getByRole('button', { name: 'Playback details' }).click()
-  const timing = page.getByRole('dialog').getByText(/\d+ ms to first playing frame/)
+  const timing = page.getByRole('dialog').getByText(/\d+ ms to first frame/)
   await expect(timing).toBeVisible()
   expect(Number.parseInt(await timing.innerText(), 10)).toBeGreaterThanOrEqual(lookupMs)
 })

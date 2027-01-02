@@ -23,7 +23,10 @@ export const App = () => {
   }
 
   const watching =
-    SUPPORTS_CUSTOM_CONTROLS && (playback.phase === 'starting' || playback.phase === 'selected')
+    SUPPORTS_CUSTOM_CONTROLS &&
+    (playback.phase === 'resolving' ||
+      playback.phase === 'starting' ||
+      playback.phase === 'selected')
   const details = <PlaybackDetails playback={playback} startup={startup} buffering={buffering} />
   return (
     <main className={styles.page}>
