@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Dispatch } from 'react'
-import { togglePlay } from './player/mediaCommands'
+import { togglePlayback } from './player/mediaCommands'
 import type { MediaReport } from './startup'
 import { assertNever } from './playbackState'
 import { RECOVERY_DEADLINE_MS, recoveryProgress, retryStarts } from './recovery'
@@ -198,18 +198,18 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
     }
   }
 
-  const togglePlayback = () => {
+  const requestPlaybackToggle = async (): Promise<string | undefined> => {
     const retry = recovery.current
     if (retry?.phase === 'loading') {
       retry.pauseRequested = !retry.pauseRequested
       setLoadingPaused(retry.pauseRequested)
     } else if (element.current) {
-      void togglePlay(element.current)
+      return togglePlayback(element.current)
     }
   }
   return {
     loadingPaused,
-    togglePlayback,
+    requestPlaybackToggle,
     element,
     reconnecting,
     handleVideoError,

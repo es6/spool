@@ -1,5 +1,5 @@
 import type { CaptionLines } from './player/mediaCommands'
-import { CUSTOM_CONTROLS } from './player/mediaCommands'
+import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch } from 'react'
 import { ArrowLeft, LoaderCircle } from 'lucide-react'
 import controls from './player/Controls.module.css'
@@ -67,7 +67,7 @@ const LoadingStatus = () => {
 const LoadingPlayer = ({ onBack }: Pick<PlayerProps, 'onBack'>) => {
   return (
     <section className={styles.viewer} aria-label="Video player">
-      {CUSTOM_CONTROLS && (
+      {SUPPORTS_CUSTOM_CONTROLS && (
         <div className={controls.controls}>
           <div className={controls.top}>
             <Button className={controls.back} onClick={onBack} aria-label="Back to Umbra">
@@ -109,15 +109,32 @@ interface VideoProps extends SharedPlayerProps {
   plan: PlaybackPlan
 }
 
+const NOTICE_DURATION_MS = 4000
+
 const Video = (props: VideoProps) => {
   const { attempt, startSeconds, phase, plan, lines, report } = props
   const [waiting, setWaiting] = useState(true)
   const [captionError, setCaptionError] = useState(false)
   const playback = usePlaybackRecovery(props)
+  const [notice, setNotice] = useState<{ source: 'playback' | 'fullscreen'; message: string }>()
+  const reportNotice = (source: 'playback' | 'fullscreen', message?: string) => {
+    if (message) {
+      setNotice({ source, message })
+    } else {
+      setNotice((current) => (current?.source === source ? undefined : current))
+    }
+  }
+  useEffect(() => {
+    if (!notice) {
+      return
+    }
+    const timer = window.setTimeout(() => setNotice(undefined), NOTICE_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
   const [media, setMedia] = useState<HTMLVideoElement | null>(null)
   useLayoutEffect(() => {
     const video = playback.element.current
-    if (CUSTOM_CONTROLS) {
+    if (SUPPORTS_CUSTOM_CONTROLS) {
       setMedia(video)
     }
   }, [playback.element])
@@ -178,6 +195,7 @@ const Video = (props: VideoProps) => {
         }}
         onCanPlay={() => setWaiting(false)}
         onPlaying={({ timeStamp }) => {
+          reportNotice('playback')
           setWaiting(false)
           reportBuffering('playing', timeStamp)
         }}
@@ -222,7 +240,13 @@ const Video = (props: VideoProps) => {
         <Controls
           video={media}
           loadingPaused={playback.loadingPaused}
-          onToggle={playback.togglePlayback}
+          onNotice={(message) => reportNotice('fullscreen', message)}
+          onToggle={() => {
+            reportNotice('playback')
+            void playback
+              .requestPlaybackToggle()
+              .then((message) => reportNotice('playback', message))
+          }}
           lines={lines}
           onLines={props.onLines}
           captionError={captionError}
@@ -240,6 +264,7 @@ const Video = (props: VideoProps) => {
       )}
       {media && waiting && !playback.reconnecting && <LoadingStatus />}
       <div className={styles.messages}>
+        {notice && <span role="alert">{notice.message}</span>}
         {playback.reconnecting && <span role="status">Reconnecting…</span>}
         {captionError && <span role="alert">English captions could not load.</span>}
       </div>

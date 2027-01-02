@@ -1,133 +1,69 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Button } from '../ui/Button'
-import { seek } from './mediaCommands'
-import styles from './Controls.module.css'
+import { formatPlaybackTime, formatRemainingTime } from './clock'
+import { usePlaybackTimeline } from './usePlaybackTimeline'
+import { useScrub } from './useScrub'
+import styles from './Timeline.module.css'
 
-import { scrubTransition } from './scrub'
-import { clock } from './clock'
-const readClock = (video: HTMLVideoElement) => {
-  const duration = Number.isFinite(video.duration) ? video.duration : 0
-  const ranges = video.buffered
-  const buffered = Array.from({ length: ranges.length }, (_, i) => ({
-    start: ranges.start(i),
-    end: ranges.end(i),
-  }))
-  return { duration, time: video.currentTime, buffered }
-}
 interface TimelineProps {
   video: HTMLVideoElement
   loading: boolean
 }
-export const Timeline = ({ video, loading }: TimelineProps) => {
-  const [{ duration, time, buffered }, setClock] = useState(() => readClock(video))
-  const [total, setTotal] = useState(false)
-  const [scrub, dispatch] = useReducer(scrubTransition, { phase: 'idle' })
-  const preview = 'seconds' in scrub ? scrub.seconds : null
-  const dragging = scrub.phase === 'dragging'
-  const release = () => dispatch({ type: 'release' })
-  useEffect(() => {
-    const update = () => {
-      if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
-        setClock(readClock(video))
-      }
-    }
-    const events = [
-      'timeupdate',
-      'progress',
-      'durationchange',
-      'seeking',
-      'seeked',
-      'loadedmetadata',
-    ]
-    events.forEach((name) => video.addEventListener(name, update))
-    update()
-    return () => events.forEach((name) => video.removeEventListener(name, update))
-  }, [video])
-  const percent = (seconds: number) => (duration ? (100 * seconds) / duration + '%' : '0%')
 
-  const endTime = total ? clock(duration) : '−' + clock(Math.ceil(Math.max(0, duration - time)))
+export const Timeline = ({ video, loading }: TimelineProps) => {
+  const { duration, currentTime, buffered } = usePlaybackTimeline(video)
+  const { scrub, handlers } = useScrub(video, duration)
+  const [showTotalDuration, setShowTotalDuration] = useState(false)
+  const trailingTime = showTotalDuration
+    ? formatPlaybackTime(duration)
+    : formatRemainingTime(duration, currentTime)
+  const timeAction = showTotalDuration ? 'Show remaining time' : 'Show total duration'
+  const sliderSeconds = scrub.phase === 'dragging' ? scrub.seconds : currentTime
+  const fraction = (seconds: number) => (duration ? seconds / duration : 0)
+  const percent = (seconds: number) => fraction(seconds) * 100 + '%'
+
   return (
     <div className={styles.clock}>
-      <span>{clock(time)}</span>
-      <div className={styles.track} data-scrubbing={dragging}>
-        <div className={styles.line}>
+      <span>{formatPlaybackTime(currentTime)}</span>
+      <div className={styles.track}>
+        <div className={styles.line} aria-hidden="true">
           {buffered.map(({ start, end }) => (
-            <span key={start} style={{ left: percent(start), width: percent(end - start) }} />
+            <span
+              key={start}
+              className={styles.bufferedRange}
+              style={{ left: percent(start), width: percent(end - start) }}
+            />
           ))}
-          <strong style={{ width: percent(time) }} />
+          <span className={styles.playedRange} style={{ width: percent(currentTime) }} />
         </div>
-        {preview !== null && (
+        {'seconds' in scrub && (
           <span
-            className={styles.peek}
-            style={{ left: 'clamp(24px,' + percent(preview) + ',100% - 24px)' }}
+            className={styles.preview}
+            aria-hidden="true"
+            style={{ '--position': fraction(scrub.seconds) } as CSSProperties}
           >
-            {clock(preview)}
+            {formatPlaybackTime(scrub.seconds)}
           </span>
         )}
         <input
+          className={styles.slider}
           type="range"
           aria-label="Playback position"
-          aria-valuetext={clock(dragging ? (preview ?? time) : time)}
+          aria-valuetext={formatPlaybackTime(sliderSeconds)}
           min={0}
           max={duration}
           step={0.01}
           disabled={loading || !duration}
-          value={dragging ? (preview ?? time) : time}
-          onPointerDown={(event) => {
-            if (duration && event.button === 0) {
-              event.currentTarget.setPointerCapture(event.pointerId)
-              dispatch({ type: 'start', seconds: event.currentTarget.valueAsNumber })
-            }
-          }}
-          onPointerMove={(event) => {
-            if (event.pointerType === 'mouse' && !event.buttons) {
-              const box = event.currentTarget.getBoundingClientRect()
-              dispatch({
-                type: 'hover',
-                seconds:
-                  duration * Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
-              })
-            }
-          }}
-          onPointerLeave={() => dispatch({ type: 'leave' })}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
-          onPointerUp={(event) => {
-            if (dragging) {
-              seek(video, event.currentTarget.valueAsNumber)
-            }
-            release()
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              dispatch({ type: 'cancel' })
-            }
-            if (event.key.startsWith('Arrow')) {
-              event.preventDefault()
-              dispatch({ type: 'cancel' })
-              const back = event.key === 'ArrowLeft' || event.key === 'ArrowDown'
-              seek(video, video.currentTime + (back ? -10 : 10))
-            }
-          }}
-          onChange={(event) => {
-            // A touch release can send a trailing change with the old playback position.
-            if (event.nativeEvent.type !== 'input') {
-              return
-            }
-            if (dragging) {
-              dispatch({ type: 'move', seconds: event.currentTarget.valueAsNumber })
-            } else if (scrub.phase !== 'cancelled') {
-              seek(video, event.currentTarget.valueAsNumber)
-            }
-          }}
+          value={sliderSeconds}
+          {...handlers}
         />
       </div>
       <Button
         className={styles.remaining}
-        aria-label={(total ? 'Show remaining time' : 'Show total duration') + ', ' + endTime}
-        onClick={() => setTotal(!total)}
+        aria-label={timeAction + ', ' + trailingTime}
+        onClick={() => setShowTotalDuration(!showTotalDuration)}
       >
-        {endTime}
+        {trailingTime}
       </Button>
     </div>
   )

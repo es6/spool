@@ -1,54 +1,74 @@
 export type CaptionLines = 0 | 1 | 2
 
-export const CUSTOM_CONTROLS =
+export const SUPPORTS_CUSTOM_CONTROLS =
   typeof VTTCue !== 'undefined' &&
   typeof HTMLVideoElement.prototype.setPointerCapture === 'function'
-export const seek = (video: HTMLVideoElement, seconds: number) => {
-  if (Number.isFinite(video.duration)) {
-    video.currentTime = Math.min(video.duration, Math.max(0, seconds))
+
+export const seekTo = (video: HTMLVideoElement, seconds: number) => {
+  if (!Number.isFinite(seconds) || !Number.isFinite(video.duration)) {
+    return
   }
+  video.currentTime = Math.min(video.duration, Math.max(0, seconds))
 }
-export const effectiveVolume = (video: HTMLVideoElement) => (video.muted ? 0 : video.volume)
-export const changeVolume = (
+
+export const getVolumePercent = (video: HTMLVideoElement) =>
+  video.muted ? 0 : Math.round(video.volume * 100)
+
+export const setVolumePercent = (
   video: HTMLVideoElement,
-  requested: number,
-  restore = video.volume,
+  percent: number,
+  restorePercent = video.volume * 100,
 ) => {
-  const level = Math.round(requested * 100) / 100
-  if (level > 0) {
-    video.volume = Math.min(1, level)
-    video.muted = false
-  } else {
+  if (percent <= 0) {
     video.muted = true
-    video.volume = restore
+    // Keep the level from before the gesture for the next unmute.
+    video.volume = restorePercent / 100
+    return
   }
+  video.volume = Math.min(100, percent) / 100
+  video.muted = false
 }
-export const mute = (video: HTMLVideoElement) => {
-  if (!video.volume) {
-    changeVolume(video, 1)
+
+export const toggleMute = (video: HTMLVideoElement) => {
+  if (video.volume === 0) {
+    setVolumePercent(video, 10)
   } else {
     video.muted = !video.muted
   }
 }
-export const togglePlay = async (video: HTMLVideoElement) => {
+
+export const togglePlayback = async (video: HTMLVideoElement): Promise<string | undefined> => {
   if (!video.paused) {
     video.pause()
     return
   }
   try {
     await video.play()
-  } catch {
-    // A pause or a source change can interrupt a pending play request.
+  } catch (error) {
+    // Pause and source changes interrupt play. Media errors have their own recovery path.
+    if (video.error || (error instanceof DOMException && error.name === 'AbortError')) {
+      return
+    }
+    return error instanceof DOMException && error.name === 'NotAllowedError'
+      ? 'Playback was blocked. Press Play to try again.'
+      : 'Playback could not start. Press Play to try again.'
   }
 }
-export const fullscreen = async (stage: HTMLElement) => {
+
+export const exitPlayerFullscreen = async (stage: HTMLElement) => {
+  if (document.fullscreenElement === stage) {
+    await document.exitFullscreen()
+  }
+}
+
+export const toggleFullscreen = async (stage: HTMLElement): Promise<string | undefined> => {
   try {
     if (document.fullscreenElement === stage) {
-      await document.exitFullscreen()
+      await exitPlayerFullscreen(stage)
     } else {
       await stage.requestFullscreen()
     }
   } catch {
-    // Keep inline playback available if the browser denies fullscreen.
+    return 'Fullscreen could not be changed.'
   }
 }

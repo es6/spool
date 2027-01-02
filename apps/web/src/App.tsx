@@ -1,5 +1,5 @@
 import type { CaptionLines } from './player/mediaCommands'
-import { CUSTOM_CONTROLS } from './player/mediaCommands'
+import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Player } from './Player'
@@ -23,7 +23,7 @@ export const App = () => {
   }
 
   const watching =
-    CUSTOM_CONTROLS &&
+    SUPPORTS_CUSTOM_CONTROLS &&
     (playback.phase === 'resolving' ||
       playback.phase === 'starting' ||
       playback.phase === 'selected')
