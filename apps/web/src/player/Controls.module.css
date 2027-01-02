@@ -1,11 +1,13 @@
 .controls,
 .diagnostics {
-  --edge: 3.7vw;
-  --size: clamp(36px, 4vw, 58px);
-  --row: clamp(42px, 4.75vw, 76px);
-  --rail: clamp(36px, 3.6vw, 58px);
-  --bottom: 3.2vh;
-  --top: 4.5vh;
+  --timeline-font-size: clamp(12px, 1.2vw, 20px);
+  --preview-height: calc(1.4 * var(--timeline-font-size) + 8px);
+  --player-horizontal-inset: 3.7vw;
+  --player-control-size: clamp(36px, 4vw, 58px);
+  --transport-height: clamp(42px, 4.75vw, 76px);
+  --timeline-height: clamp(36px, 3.6vw, 58px);
+  --player-bottom-inset: 3.2vh;
+  --player-top-inset: 4.5vh;
 }
 .controls {
   position: absolute;
@@ -29,28 +31,27 @@
 .preferences,
 .bar,
 .transport,
-.sound,
-.clock {
+.sound {
   display: flex;
   align-items: center;
 }
 .top,
 .preferences {
-  top: var(--top);
+  top: var(--player-top-inset);
 }
 .top {
-  left: var(--edge);
-  right: calc(var(--edge) + 2 * var(--size));
+  left: var(--player-horizontal-inset);
+  right: calc(var(--player-horizontal-inset) + 2 * var(--player-control-size));
   justify-content: space-between;
   pointer-events: none;
 }
 .preferences {
-  right: var(--edge);
+  right: var(--player-horizontal-inset);
 }
-.controls button {
+.controls :where(button) {
   border-radius: 8px;
-  min-width: var(--size);
-  min-height: var(--size);
+  min-width: var(--player-control-size);
+  min-height: var(--player-control-size);
   pointer-events: auto;
 }
 .controls button[aria-disabled='true'] {
@@ -76,8 +77,8 @@
 }
 .diagnostics {
   position: absolute;
-  top: var(--top);
-  right: calc(var(--edge) + 2 * var(--size));
+  top: var(--player-top-inset);
+  right: calc(var(--player-horizontal-inset) + 2 * var(--player-control-size));
   z-index: 1;
 }
 main:has(.controls[data-idle='true']) .diagnostics {
@@ -85,10 +86,10 @@ main:has(.controls[data-idle='true']) .diagnostics {
   pointer-events: none;
 }
 .diagnostics > button {
-  min-width: var(--size);
-  min-height: var(--size);
+  min-width: var(--player-control-size);
+  min-height: var(--player-control-size);
   border-radius: 8px;
-  width: var(--size);
+  width: var(--player-control-size);
   padding: 0;
   border: 0;
   background: none;
@@ -147,8 +148,7 @@ main:has(.controls[data-idle='true']) .diagnostics {
 }
 .controls button:focus-visible,
 .diagnostics > button:focus-visible,
-.controls input:focus-visible,
-.track:has(:focus-visible) {
+.volume:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
@@ -161,7 +161,7 @@ main:has(.controls[data-idle='true']) .diagnostics {
 .diagnostics > button:focus-visible::after {
   content: '';
   position: absolute;
-  inset: clamp(2px, calc((var(--size) - 38px) / 2), 8px);
+  inset: clamp(2px, calc((var(--player-control-size) - 38px) / 2), 8px);
   border: 2px solid var(--color-accent);
   border-radius: 8px;
 }
@@ -171,13 +171,13 @@ main:has(.controls[data-idle='true']) .diagnostics {
   font-weight: 700;
 }
 .bottom {
-  bottom: var(--bottom);
-  left: var(--edge);
-  right: var(--edge);
+  bottom: var(--player-bottom-inset);
+  left: var(--player-horizontal-inset);
+  right: var(--player-horizontal-inset);
 }
 .bar {
   justify-content: space-between;
-  height: var(--row);
+  height: var(--transport-height);
 }
 .transport {
   position: absolute;
@@ -191,8 +191,8 @@ main:has(.controls[data-idle='true']) .diagnostics {
   margin-top: 2px;
 }
 .transport .play {
-  width: var(--row);
-  height: var(--row);
+  width: var(--transport-height);
+  height: var(--transport-height);
   border-radius: 50%;
   background: #ffffff2b;
 }
@@ -204,13 +204,10 @@ main:has(.controls[data-idle='true']) .diagnostics {
   fill: currentColor;
   width: 48%;
 }
-.controls input {
+.volume {
   margin: 0;
   touch-action: none;
   cursor: pointer;
-}
-
-.sound input {
   appearance: none;
   background: transparent;
   color: #fffaf4;
@@ -218,12 +215,12 @@ main:has(.controls[data-idle='true']) .diagnostics {
   height: 32px;
   display: none;
 }
-.sound input::-webkit-slider-runnable-track {
+.volume::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 6px;
   background: linear-gradient(to right, currentColor var(--level), #fff5 var(--level));
 }
-.sound input::-webkit-slider-thumb {
+.volume::-webkit-slider-thumb {
   appearance: none;
   margin-top: -4px;
   width: 12px;
@@ -232,98 +229,36 @@ main:has(.controls[data-idle='true']) .diagnostics {
   background: currentColor;
   box-shadow: 0 1px 4px #0006;
 }
-.sound input::-moz-range-track {
+.volume::-moz-range-track {
   height: 4px;
   background: #fff5;
 }
-.sound input::-moz-range-progress {
+.volume::-moz-range-progress {
   height: 4px;
   background: currentColor;
 }
-.sound input::-moz-range-thumb {
+.volume::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border: 0;
   background: currentColor;
 }
-.sound:hover input,
-.sound:focus-within input {
+.sound:hover .volume,
+.sound:focus-within .volume {
   display: block;
-}
-.clock {
-  height: var(--rail);
-  gap: 1.3vw;
-  font-size: clamp(12px, 1.2vw, 20px);
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-}
-.clock .remaining {
-  font: inherit;
-  min-width: 0;
-  min-height: 80%;
-  padding: 0 0.4em;
-  margin-right: -0.4em;
-}
-.track {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  height: 100%;
-}
-.line {
-  height: clamp(3px, 0.25vw, 5px);
-  width: 100%;
-  background: #ffffff45;
-  position: relative;
-  border-radius: 8px;
-}
-.line span,
-.line strong {
-  position: absolute;
-  inset-block: 0;
-  background: #ffffff54;
-  border-radius: inherit;
-}
-.line strong {
-  left: 0;
-  background: currentColor;
-}
-.line strong::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translate(50%, -50%);
-  width: clamp(10px, 1vw, 16px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: currentColor;
-}
-.track input {
-  opacity: 0;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.peek {
-  position: absolute;
-  bottom: 85%;
-  transform: translateX(-50%);
-  background: #151416;
-  padding: 4px 8px;
-  border-radius: 5px;
 }
 .words {
   /* Umbra is 16:9. Keep captions inside the picture, even when letterboxed. */
   --picture-width: min(100vw, 100svh * 16 / 9);
   --picture-height: calc(var(--picture-width) * 9 / 16);
   --cue-bottom: calc(50% - var(--picture-height) * 0.4);
-  --controls-gap: 5vh;
+  --controls-gap: max(5vh, var(--preview-height) + 4px);
   position: absolute;
-  bottom: max(var(--cue-bottom), var(--bottom) + var(--row) + var(--rail) + var(--controls-gap));
+  bottom: max(
+    var(--cue-bottom),
+    var(--player-bottom-inset) + var(--transport-height) + var(--timeline-height) +
+      var(--controls-gap)
+  );
   left: 50%;
   transform: translateX(-50%);
   width: calc(var(--picture-width) * 0.88);
@@ -394,21 +329,21 @@ main:has(.controls[data-idle='true']) .diagnostics {
 @media (max-width: 580px), (max-height: 420px) {
   .controls,
   .diagnostics {
-    --edge: 3.4vw;
-    --top: 2.6vh;
-    --bottom: 2vh;
-    --size: 36px;
-    --row: 40px;
-    --rail: 32px;
+    --player-horizontal-inset: 3.4vw;
+    --player-top-inset: 2.6vh;
+    --player-bottom-inset: 2vh;
+    --player-control-size: 36px;
+    --transport-height: 40px;
+    --timeline-height: 32px;
   }
   .transport {
     gap: 0;
   }
-  .sound input {
+  .volume {
     width: min(14vw, 70px);
   }
   .words {
-    --controls-gap: 3vh;
+    --controls-gap: max(3vh, var(--preview-height) + 4px);
   }
   .sheet {
     top: calc(100% + 4px);
@@ -420,16 +355,4 @@ video:has(+ .controls):focus {
 }
 video:has(+ .controls[data-idle='true']) {
   cursor: none;
-}
-.track input {
-  appearance: none;
-}
-.track input::-webkit-slider-thumb {
-  appearance: none;
-  width: 0;
-  height: 100%;
-}
-.track input::-moz-range-thumb {
-  width: 0;
-  border: 0;
 }
