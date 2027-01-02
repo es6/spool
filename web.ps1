@@ -80,6 +80,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Web setup failed.' }
         return
     }
+    if ($Task -eq 'check' -and $env:OS -eq 'Windows_NT') {
+        & $runtime --test ../../.codex/verify-web.test.cjs
+        if ($LASTEXITCODE -ne 0) { throw 'Web task hooks failed.' }
+    }
     $steps = if ($Task -eq 'check') { 'format:check', 'lint', 'build', 'test:ui' } else { $Task }
     foreach ($step in $steps) {
         if ($step -in @('test:ui', 'test')) {
