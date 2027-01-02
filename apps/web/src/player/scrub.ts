@@ -1,22 +1,44 @@
 import { assertNever } from '../playbackState'
 
-type Scrub = { phase: 'idle' | 'cancelled' } | { phase: 'hover' | 'dragging'; seconds: number }
+type Scrub =
+  | { phase: 'idle' }
+  | { phase: 'cancelled' }
+  | { phase: 'hover'; seconds: number }
+  | { phase: 'dragging'; seconds: number }
+
 type ScrubEvent =
-  { type: 'start' | 'hover' | 'move'; seconds: number } | { type: 'cancel' | 'leave' | 'release' }
+  | { type: 'start'; seconds: number }
+  | { type: 'hover'; seconds: number }
+  | { type: 'move'; seconds: number }
+  | { type: 'cancel' }
+  | { type: 'leave' }
+  | { type: 'release' }
+
+export const getPreviewSeconds = (
+  pointerX: number,
+  track: Pick<DOMRect, 'left' | 'width'>,
+  duration: number,
+) => {
+  if (track.width === 0) {
+    return 0
+  }
+  const fraction = (pointerX - track.left) / track.width
+  return Math.min(1, Math.max(0, fraction)) * duration
+}
 
 export const scrubTransition = (state: Scrub, event: ScrubEvent): Scrub => {
-  const held = state.phase === 'dragging' || state.phase === 'cancelled'
+  const isPointerInteractionActive = state.phase === 'dragging' || state.phase === 'cancelled'
   switch (event.type) {
     case 'start':
       return { phase: 'dragging', seconds: event.seconds }
     case 'hover':
-      return held ? state : { phase: 'hover', seconds: event.seconds }
+      return isPointerInteractionActive ? state : { phase: 'hover', seconds: event.seconds }
     case 'move':
       return state.phase === 'dragging' ? { phase: 'dragging', seconds: event.seconds } : state
     case 'leave':
-      return held ? state : { phase: 'idle' }
+      return isPointerInteractionActive ? state : { phase: 'idle' }
     case 'cancel':
-      return { phase: held ? 'cancelled' : 'idle' }
+      return { phase: isPointerInteractionActive ? 'cancelled' : 'idle' }
     case 'release':
       return { phase: 'idle' }
     default:
