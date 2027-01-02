@@ -1,4 +1,7 @@
-import { useLayoutEffect, useRef, useState, type Dispatch } from 'react'
+import type { CaptionLines } from './player/mediaCommands'
+import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch } from 'react'
+import { Controls } from './player/Controls'
 import type { BufferReport } from './buffering'
 import { observeStartup } from './observeStartup'
 import type { MediaReport } from './startup'
@@ -10,7 +13,9 @@ import { Heading } from './ui/Heading'
 import styles from './App.module.css'
 
 interface SharedPlayerProps {
-  captions: boolean
+  onBack: () => void
+  lines: CaptionLines
+  onLines: (lines: CaptionLines) => void
   report: Dispatch<MediaReport>
   onProgress: (seconds: number) => void
 }
@@ -18,7 +23,6 @@ interface SharedPlayerProps {
 interface PlayerProps extends SharedPlayerProps {
   state: ActivePlayback
   onRetry: () => void
-  onBack: () => void
 }
 
 export const Player = ({ state, onRetry, onBack, ...videoProps }: PlayerProps) => {
@@ -43,7 +47,7 @@ export const Player = ({ state, onRetry, onBack, ...videoProps }: PlayerProps) =
       )
     case 'starting':
     case 'selected':
-      return <Video key={state.attempt} {...videoProps} {...state} />
+      return <Video key={state.attempt} {...videoProps} {...state} onBack={onBack} />
     default:
       return assertNever(state)
   }
@@ -77,10 +81,34 @@ interface VideoProps extends SharedPlayerProps {
   plan: PlaybackPlan
 }
 
+const NOTICE_DURATION_MS = 4000
+
 const Video = (props: VideoProps) => {
-  const { attempt, startSeconds, phase, plan, captions, report } = props
+  const { attempt, startSeconds, phase, plan, lines, report } = props
   const [captionError, setCaptionError] = useState(false)
   const playback = usePlaybackRecovery(props)
+  const [notice, setNotice] = useState<{ source: 'playback' | 'fullscreen'; message: string }>()
+  const reportNotice = (source: 'playback' | 'fullscreen', message?: string) => {
+    if (message) {
+      setNotice({ source, message })
+    } else {
+      setNotice((current) => (current?.source === source ? undefined : current))
+    }
+  }
+  useEffect(() => {
+    if (!notice) {
+      return
+    }
+    const timer = window.setTimeout(() => setNotice(undefined), NOTICE_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
+  const [media, setMedia] = useState<HTMLVideoElement | null>(null)
+  useLayoutEffect(() => {
+    const video = playback.element.current
+    if (SUPPORTS_CUSTOM_CONTROLS) {
+      setMedia(video)
+    }
+  }, [playback.element])
   const stopObserving = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
@@ -110,7 +138,8 @@ const Video = (props: VideoProps) => {
     <section className={styles.viewer} aria-label="Video player">
       <video
         aria-label="Umbra"
-        controls
+        controls={!media}
+        tabIndex={media ? -1 : undefined}
         ref={playback.element}
         autoPlay
         playsInline
@@ -132,7 +161,10 @@ const Video = (props: VideoProps) => {
             reportBuffering('waiting', timeStamp)
           }
         }}
-        onPlaying={({ timeStamp }) => reportBuffering('playing', timeStamp)}
+        onPlaying={({ timeStamp }) => {
+          reportNotice('playback')
+          reportBuffering('playing', timeStamp)
+        }}
         onPause={({ currentTarget, timeStamp }) => {
           playback.handlePause(currentTarget)
           reportBuffering('interrupt', timeStamp)
@@ -160,10 +192,37 @@ const Video = (props: VideoProps) => {
           label="English"
           srcLang="en"
           src={plan.englishCaptions}
-          default={captions}
+          default={lines !== 0}
         />
       </video>
+      {media && (
+        <Controls
+          video={media}
+          loadingPaused={playback.loadingPaused}
+          onNotice={(message) => reportNotice('fullscreen', message)}
+          onToggle={() => {
+            reportNotice('playback')
+            void playback
+              .requestPlaybackToggle()
+              .then((message) => reportNotice('playback', message))
+          }}
+          lines={lines}
+          onLines={props.onLines}
+          captionError={captionError}
+          onBack={() => {
+            if (
+              phase === 'selected' &&
+              !playback.isRecovering() &&
+              media.readyState >= HTMLMediaElement.HAVE_METADATA
+            ) {
+              props.onProgress(media.ended ? 0 : media.currentTime)
+            }
+            props.onBack()
+          }}
+        />
+      )}
       <div className={styles.messages}>
+        {notice && <span role="alert">{notice.message}</span>}
         {playback.reconnecting && <span role="status">Reconnecting…</span>}
         {captionError && <span role="alert">English captions could not load.</span>}
       </div>

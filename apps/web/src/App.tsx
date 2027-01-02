@@ -1,3 +1,5 @@
+import type { CaptionLines } from './player/mediaCommands'
+import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Player } from './Player'
@@ -6,11 +8,13 @@ import { TitleScreen } from './TitleScreen'
 import { useBookmark } from './useBookmark'
 import { usePlayback } from './usePlayback'
 import { Button } from './ui/Button'
+import controls from './player/Controls.module.css'
 import styles from './App.module.css'
 
 export const App = () => {
   const { playback, startup, buffering, play, retry, back, report } = usePlayback()
-  const [captions, setCaptions] = useState(true)
+  const [lines, setLines] = useState<CaptionLines>(1)
+  const captions = lines !== 0
   const bookmark = useBookmark('free-flow:umbra:v1:seconds', 24)
 
   const returnToTitle = () => {
@@ -18,9 +22,12 @@ export const App = () => {
     back()
   }
 
+  const watching =
+    SUPPORTS_CUSTOM_CONTROLS && (playback.phase === 'starting' || playback.phase === 'selected')
+  const details = <PlaybackDetails playback={playback} startup={startup} buffering={buffering} />
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
+      <header className={watching ? controls.diagnostics : styles.header}>
         {playback.phase === 'idle' ? (
           <a href="/" aria-label="Spool home">
             <picture>
@@ -29,11 +36,13 @@ export const App = () => {
             </picture>
           </a>
         ) : (
-          <Button variant="text" className={styles.back} onClick={returnToTitle}>
-            <ArrowLeft size={21} /> Umbra
-          </Button>
+          !watching && (
+            <Button variant="text" className={styles.back} onClick={returnToTitle}>
+              <ArrowLeft size={21} /> Umbra
+            </Button>
+          )
         )}
-        <PlaybackDetails playback={playback} startup={startup} buffering={buffering} />
+        {details}
       </header>
 
       {playback.phase === 'idle' ? (
@@ -41,13 +50,14 @@ export const App = () => {
           resumeSeconds={bookmark.resumeSeconds}
           restoreFocus={playback.restoreFocus}
           captions={captions}
-          onToggleCaptions={() => setCaptions(!captions)}
+          onToggleCaptions={() => setLines(captions ? 0 : 1)}
           onPlay={play}
         />
       ) : (
         <Player
           state={playback}
-          captions={captions}
+          lines={lines}
+          onLines={setLines}
           report={report}
           onRetry={retry}
           onBack={returnToTitle}

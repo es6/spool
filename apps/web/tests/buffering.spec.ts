@@ -13,6 +13,7 @@ const observeCueAt = async (page: Page, seconds: number) => {
         mode: track?.track.mode,
         language: track?.track.language,
         text: cue?.text,
+        rendered: document.querySelector('[data-lines]')?.textContent,
         synchronized:
           !!cue && cue.startTime <= player.currentTime && player.currentTime < cue.endTime,
       }
@@ -40,9 +41,10 @@ const observeCueAt = async (page: Page, seconds: number) => {
     const cue = await read()
     expect(cue, `English cue at ${cue?.seconds}s`).toMatchObject({
       loaded: true,
-      mode: 'showing',
+      mode: 'hidden',
       language: 'en',
       text,
+      rendered: text,
       synchronized: true,
     })
   }
@@ -325,4 +327,29 @@ test('the third network failure stops without another lookup or fallback', async
   await expect(page.getByRole('alert')).toContainText('Playback interrupted')
   expect(mediaLoads()).toBe(3)
   expect(selections()).toBe(initialRequests)
+})
+
+test('Pause while reconnecting restores the position without auto-resuming', async ({ page }) => {
+  const { video, stoppedAtSeconds, failDelivery, releaseRetry } = await playUntilBuffering(page)
+  const timeline = page.getByRole('slider', { name: 'Playback position' })
+  await timeline.focus()
+  await failDelivery('held retry')
+  await expect(page.getByRole('status')).toHaveText('Reconnecting…')
+  await expect(video).toBeFocused()
+  expect(Number(await timeline.inputValue())).toBeCloseTo(stoppedAtSeconds, 1)
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  await expect(video).toHaveJSProperty('playbackRate', 2)
+  await page.getByRole('button', { name: 'Playback speed' }).click()
+  await page.getByRole('button', { name: '1.25\u00d7' }).click()
+  await expect(page.getByRole('button', { name: 'Forward 10 seconds' })).toBeDisabled()
+  releaseRetry()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(video).toHaveJSProperty('playbackRate', 1.25)
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeCloseTo(stoppedAtSeconds, 1)
+  await expect(video).toHaveJSProperty('paused', true)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expectPlaybackPast(video, stoppedAtSeconds + 0.5)
 })

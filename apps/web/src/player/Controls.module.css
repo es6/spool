@@ -64,6 +64,33 @@
   width: clamp(18px, 1.9vw, 30px);
   height: auto;
 }
+.back {
+  font-size: clamp(16px, 2vw, 32px);
+  font-weight: 700;
+  gap: 1vw;
+}
+.diagnostics {
+  position: absolute;
+  top: var(--player-top-inset);
+  right: calc(var(--player-horizontal-inset) + 2 * var(--player-control-size));
+  z-index: 1;
+}
+main:has(.controls[data-idle='true']) .diagnostics {
+  opacity: 0;
+  pointer-events: none;
+}
+.diagnostics > button {
+  min-width: var(--player-control-size);
+  min-height: var(--player-control-size);
+
+  width: var(--player-control-size);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.diagnostics > button span {
+  display: none;
+}
 .sheet {
   position: absolute;
   right: 0;
@@ -83,6 +110,56 @@
   background: #fffaf4;
   color: #201d1c;
   font-weight: 700;
+}
+.bottom {
+  bottom: var(--player-bottom-inset);
+  left: var(--player-horizontal-inset);
+  right: var(--player-horizontal-inset);
+}
+.bar {
+  justify-content: space-between;
+  height: var(--transport-height);
+}
+.transport {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 1.15vw;
+}
+.transport span {
+  position: absolute;
+  font-size: clamp(8px, 0.8vw, 13px);
+  margin-top: 2px;
+}
+.transport .play {
+  width: var(--transport-height);
+  height: var(--transport-height);
+  border-radius: 50%;
+  background: #ffffff2b;
+}
+.transport .play:hover {
+  background: #fffaf4;
+  color: #171414;
+}
+.play svg {
+  fill: currentColor;
+  width: 48%;
+}
+.volume {
+  margin: 0;
+  accent-color: #fffaf4;
+  touch-action: none;
+  cursor: pointer;
+  width: clamp(48px, 10vw, 144px);
+  height: 32px;
+  display: none;
+}
+.volume:focus-visible {
+  outline: var(--focus-ring);
+}
+.sound:hover .volume,
+.sound:focus-within .volume {
+  display: block;
 }
 .words {
   position: absolute;
@@ -142,6 +219,12 @@
     --transport-height: 40px;
     --timeline-height: 32px;
   }
+  .transport {
+    gap: 0;
+  }
+  .volume {
+    width: min(14vw, 70px);
+  }
   .words {
     font-size: clamp(14px, 3.5vw, 18px);
     bottom: calc(
@@ -152,4 +235,11 @@
   .sheet {
     top: calc(100% + 4px);
   }
+}
+
+video:has(+ .controls):focus {
+  outline: none;
+}
+video:has(+ .controls[data-idle='true']) {
+  cursor: none;
 }

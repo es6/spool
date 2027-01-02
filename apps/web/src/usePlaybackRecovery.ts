@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Dispatch } from 'react'
+import { togglePlayback } from './player/mediaCommands'
 import type { MediaReport } from './startup'
 import { assertNever } from './playbackState'
 import { RECOVERY_DEADLINE_MS, recoveryProgress, retryStarts } from './recovery'
@@ -15,7 +16,7 @@ type Recovery = {
   deadline: number
   seconds: number
   anchor: number | null
-  rate: number
+  pauseRequested: boolean
   timer: number
 }
 
@@ -25,6 +26,7 @@ export const isPlaybackExpectedToAdvance = (video: HTMLVideoElement) =>
 export const usePlaybackRecovery = (options: PlaybackOptions) => {
   const { attempt, phase, report, onProgress } = options
   const [reconnecting, setReconnecting] = useState(false)
+  const [loadingPaused, setLoadingPaused] = useState<boolean | null>(null)
   const element = useRef<HTMLVideoElement>(null)
   const recovery = useRef<Recovery | null>(null)
   const retryTimestamps = useRef<number[]>([])
@@ -49,6 +51,7 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
   const finishRecovery = () => {
     clearTimeout(recovery.current?.timer)
     recovery.current = null
+    setLoadingPaused(null)
     setReconnecting(false)
   }
   const interrupt = (atMs: number) => {
@@ -80,8 +83,8 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
     report({ type: 'buffer', attempt, event: 'interrupt', atMs })
     const retry: Recovery = {
       phase: 'loading',
+      pauseRequested: false,
       seconds: video.currentTime,
-      rate: video.playbackRate,
       anchor: null,
       deadline: now + RECOVERY_DEADLINE_MS,
       timer: window.setTimeout(() => {
@@ -91,15 +94,21 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
       }, RECOVERY_DEADLINE_MS),
     }
     recovery.current = retry
+    setLoadingPaused(false)
     setReconnecting(true)
     video.autoplay = false
+    video.defaultPlaybackRate = video.playbackRate
     video.src = video.currentSrc
   }
 
   const resumePlayback = async (video: HTMLVideoElement, retry: Recovery) => {
     retry.phase = 'resuming'
-    video.playbackRate = retry.rate
     video.currentTime = retry.seconds
+    setLoadingPaused(null)
+    if (retry.pauseRequested) {
+      finishRecovery()
+      return
+    }
     try {
       await video.play()
     } catch (error) {
@@ -189,7 +198,18 @@ export const usePlaybackRecovery = (options: PlaybackOptions) => {
     }
   }
 
+  const requestPlaybackToggle = async (): Promise<string | undefined> => {
+    const retry = recovery.current
+    if (retry?.phase === 'loading') {
+      retry.pauseRequested = !retry.pauseRequested
+      setLoadingPaused(retry.pauseRequested)
+    } else if (element.current) {
+      return togglePlayback(element.current)
+    }
+  }
   return {
+    loadingPaused,
+    requestPlaybackToggle,
     element,
     reconnecting,
     handleVideoError,
