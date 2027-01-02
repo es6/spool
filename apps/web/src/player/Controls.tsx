@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { Button, IconButton } from '../ui/Button'
-import { changeVolume, fullscreen, mute, seek } from './mediaCommands'
+import { setVolumePercent, toggleMute, seekTo } from './mediaCommands'
 import { useControls } from './useControls'
 import { Timeline } from './Timeline'
 import { Preferences } from './Preferences'
@@ -25,6 +25,7 @@ interface ControlsProps {
   captionError: boolean
   loadingPaused: boolean | null
   onToggle: () => void
+  onNotice: (message?: string) => void
   onBack: () => void
 }
 export const Controls = ({
@@ -35,9 +36,16 @@ export const Controls = ({
   onBack,
   loadingPaused,
   onToggle,
+  onNotice,
 }: ControlsProps) => {
-  const { stage, idle, paused: mediaPaused, expanded, level } = useControls(video, onToggle)
-  const previousLevel = useRef(video.volume)
+  const {
+    idle,
+    paused: mediaPaused,
+    expanded,
+    volumePercent,
+    onFullscreen,
+  } = useControls(video, onToggle, onNotice)
+  const restorePercent = useRef(video.volume * 100)
   const paused = loadingPaused ?? mediaPaused
   useLayoutEffect(() => {
     // Chrome may still report the disabled seek control until its deferred blur.
@@ -77,29 +85,26 @@ export const Controls = ({
         <div className={styles.bar}>
           <div className={styles.sound}>
             <IconButton
-              aria-label={level ? 'Mute' : 'Unmute'}
-              icon={level ? Volume2 : VolumeX}
-              onClick={() => mute(video)}
+              aria-label={volumePercent ? 'Mute' : 'Unmute'}
+              icon={volumePercent ? Volume2 : VolumeX}
+              onClick={() => toggleMute(video)}
             />
             <input
               type="range"
               aria-label="Volume"
-              value={Math.round(level * 100)}
+              className={styles.volume}
+              value={volumePercent}
               onPointerDown={() => {
-                previousLevel.current = video.volume
+                restorePercent.current = video.volume * 100
               }}
               onKeyDown={(event) => {
                 if (!event.repeat) {
-                  previousLevel.current = video.volume
+                  restorePercent.current = video.volume * 100
                 }
               }}
               onChange={(event) => {
                 if (event.nativeEvent.type === 'input') {
-                  changeVolume(
-                    video,
-                    event.currentTarget.valueAsNumber / 100,
-                    previousLevel.current,
-                  )
+                  setVolumePercent(video, event.currentTarget.valueAsNumber, restorePercent.current)
                 }
               }}
             />
@@ -108,7 +113,7 @@ export const Controls = ({
             <Button
               aria-label="Back 10 seconds"
               disabled={loadingPaused !== null}
-              onClick={() => seek(video, video.currentTime - 10)}
+              onClick={() => seekTo(video, video.currentTime - 10)}
             >
               <RotateCcw />
               <span>10</span>
@@ -122,7 +127,7 @@ export const Controls = ({
             <Button
               aria-label="Forward 10 seconds"
               disabled={loadingPaused !== null}
-              onClick={() => seek(video, video.currentTime + 10)}
+              onClick={() => seekTo(video, video.currentTime + 10)}
             >
               <RotateCw />
               <span>10</span>
@@ -132,7 +137,7 @@ export const Controls = ({
             aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
             icon={expanded ? Minimize : Maximize}
             disabled={!document.fullscreenEnabled}
-            onClick={() => void fullscreen(stage)}
+            onClick={onFullscreen}
           />
         </div>
       </div>

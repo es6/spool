@@ -1,6 +1,6 @@
 import type { CaptionLines } from './player/mediaCommands'
-import { CUSTOM_CONTROLS } from './player/mediaCommands'
-import { useLayoutEffect, useRef, useState, type Dispatch } from 'react'
+import { SUPPORTS_CUSTOM_CONTROLS } from './player/mediaCommands'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch } from 'react'
 import { Controls } from './player/Controls'
 import type { BufferReport } from './buffering'
 import { observeStartup } from './observeStartup'
@@ -81,14 +81,31 @@ interface VideoProps extends SharedPlayerProps {
   plan: PlaybackPlan
 }
 
+const NOTICE_DURATION_MS = 4000
+
 const Video = (props: VideoProps) => {
   const { attempt, startSeconds, phase, plan, lines, report } = props
   const [captionError, setCaptionError] = useState(false)
   const playback = usePlaybackRecovery(props)
+  const [notice, setNotice] = useState<{ source: 'playback' | 'fullscreen'; message: string }>()
+  const reportNotice = (source: 'playback' | 'fullscreen', message?: string) => {
+    if (message) {
+      setNotice({ source, message })
+    } else {
+      setNotice((current) => (current?.source === source ? undefined : current))
+    }
+  }
+  useEffect(() => {
+    if (!notice) {
+      return
+    }
+    const timer = window.setTimeout(() => setNotice(undefined), NOTICE_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
   const [media, setMedia] = useState<HTMLVideoElement | null>(null)
   useLayoutEffect(() => {
     const video = playback.element.current
-    if (CUSTOM_CONTROLS) {
+    if (SUPPORTS_CUSTOM_CONTROLS) {
       setMedia(video)
     }
   }, [playback.element])
@@ -144,7 +161,10 @@ const Video = (props: VideoProps) => {
             reportBuffering('waiting', timeStamp)
           }
         }}
-        onPlaying={({ timeStamp }) => reportBuffering('playing', timeStamp)}
+        onPlaying={({ timeStamp }) => {
+          reportNotice('playback')
+          reportBuffering('playing', timeStamp)
+        }}
         onPause={({ currentTarget, timeStamp }) => {
           playback.handlePause(currentTarget)
           reportBuffering('interrupt', timeStamp)
@@ -179,7 +199,13 @@ const Video = (props: VideoProps) => {
         <Controls
           video={media}
           loadingPaused={playback.loadingPaused}
-          onToggle={playback.togglePlayback}
+          onNotice={(message) => reportNotice('fullscreen', message)}
+          onToggle={() => {
+            reportNotice('playback')
+            void playback
+              .requestPlaybackToggle()
+              .then((message) => reportNotice('playback', message))
+          }}
           lines={lines}
           onLines={props.onLines}
           captionError={captionError}
@@ -196,6 +222,7 @@ const Video = (props: VideoProps) => {
         />
       )}
       <div className={styles.messages}>
+        {notice && <span role="alert">{notice.message}</span>}
         {playback.reconnecting && <span role="status">Reconnecting…</span>}
         {captionError && <span role="alert">English captions could not load.</span>}
       </div>
